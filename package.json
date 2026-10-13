@@ -1,0 +1,15 @@
+{
+  "name": "proofdesk-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ProofDesk - 100% Self-Hosted Automated Book Proofreading Agent",
+  "scripts": {
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:fast": "node scripts/deploy.mjs --fast",
+    "deploy:setup-ssh": "node scripts/setup-ssh.mjs",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix frontend run start",
+    "test": "npm --prefix frontend test"
+  }
+}

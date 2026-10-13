@@ -82,10 +82,23 @@ The easiest and most reliable way to deploy ProofDesk to a local server (e.g. Ot
   ```bash
   docker compose down
   ```
-- **Update / rebuild after code updates:**
-  ```bash
-  git pull
-  docker compose up -d --build
-  ```
+## 1-Click Automated Production Deployment (`npm run deploy`)
+
+Deploy all code updates from your development machine to your Otto server in a single command:
+
+```bash
+npm run deploy
+```
+
+### Setup (One-time only):
+Enable passwordless SSH between your development machine and your server:
+```bash
+npm run deploy:setup-ssh
+```
+
+### What `npm run deploy` does:
+1. **Pushes to GitHub:** Syncs your local `dev` and `main` branches to the GitHub repository.
+2. **Executes on Server:** Connects to the Otto server (`192.168.1.100`), pulls latest code, and rebuilds containers (`docker compose up -d --build`).
+3. **Verifies Health:** Continuously polls `/proofreader/api/health` until the application is confirmed live, displaying storage quota, MongoDB connection status, and AI model readiness.
 
 See [the architecture notes](frontend/docs/ARCHITECTURE.md) for detailed workflow, storage mechanics, and security controls.

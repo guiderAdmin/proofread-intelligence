@@ -11,7 +11,10 @@
     "start": "next start -H 0.0.0.0",
     "lint": "next lint",
     "worker": "node scripts/worker.cjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "deploy": "node ../scripts/deploy.mjs",
+    "deploy:fast": "node ../scripts/deploy.mjs --fast",
+    "deploy:setup-ssh": "node ../scripts/setup-ssh.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.12.0",
