@@ -114,7 +114,7 @@ export async function locateIssuesInPdf<
     // Use the worker bundled with the app (public/pdf.worker.min.js, pinned to
     // pdfjs-dist 3.11.174) so the API and worker versions always match.
     if (typeof window !== "undefined") {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
+      pdfjsLib.GlobalWorkerOptions.workerSrc = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/pdf.worker.min.js";
     }
 
     const arrayBuffer = await pdfFile.arrayBuffer();

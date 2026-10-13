@@ -33,7 +33,7 @@ import { Document, Page, pdfjs } from "react-pdf";
 
 // Configure PDFjs worker for client-side parsing
 if (typeof window !== "undefined") {
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
+  pdfjs.GlobalWorkerOptions.workerSrc = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/pdf.worker.min.js";
 }
 
 interface ReviewStageProps {

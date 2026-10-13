@@ -16,6 +16,12 @@ const nextConfig = {
           basePath: false,
           permanent: false,
         },
+        {
+          source: "/pdf.worker.min.js",
+          destination: `${normalizedBasePath}/pdf.worker.min.js`,
+          basePath: false,
+          permanent: false,
+        },
       ];
     }
     return [];

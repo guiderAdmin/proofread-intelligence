@@ -68,7 +68,7 @@ export function PagesPreview({
   React.useEffect(() => {
     if (typeof window !== "undefined") {
       import("react-pdf").then(({ pdfjs }) => {
-        pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
+        pdfjs.GlobalWorkerOptions.workerSrc = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/pdf.worker.min.js";
       });
     }
   }, []);
