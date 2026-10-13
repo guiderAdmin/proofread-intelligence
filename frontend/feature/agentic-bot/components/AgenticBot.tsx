@@ -220,7 +220,8 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
   }, [docked, expanded]);
 
   useEffect(() => {
-    bookVersionRef.current++;
+    const versionRef = bookVersionRef;
+    versionRef.current++;
     setMessages([]);
     setSelectedText("");
     setCaptureDataUrl("");
@@ -229,7 +230,7 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
     setError("");
     lastPdfSelectionRef.current = "";
     loadedBookRef.current = null;
-    return () => { bookVersionRef.current++; };
+    return () => { versionRef.current++; };
   }, [bookId]);
 
   useEffect(() => {
@@ -343,7 +344,8 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
     const version = bookVersionRef.current;
     setHistoryLoading(true);
     try {
-      const response = await fetch(`/api/agentic-bot?bookId=${encodeURIComponent(bookId)}`, { cache: "no-store" });
+      const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+      const response = await fetch(`${basePath}/api/agentic-bot?bookId=${encodeURIComponent(bookId)}`, { cache: "no-store" });
       const payload = await response.json();
       if (version !== bookVersionRef.current) return;
       if (!response.ok) throw new Error(payload?.error || "Could not load companion");
@@ -445,7 +447,8 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/agentic-bot", {
+      const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+      const response = await fetch(`${basePath}/api/agentic-bot`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bookId, pageNumber, message, selectedText, captureDataUrl: visualDataUrl, captureKind, activeIssueUid, sidebarIssueMap, stage, isDetailed }),

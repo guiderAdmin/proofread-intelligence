@@ -77,8 +77,7 @@ export default function IssueList({
         const active = issue.id === selectedId;
         const color = TYPE_COLOR[issue.type.toLowerCase()] || TYPE_COLOR[issue.category.toLowerCase()] || "#c93428";
         const ruleTag = getRuleTag(issue);
-        const pendingVerification = !["pdf_text", "ocr_text"].includes(issue.bboxSource || "") &&
-          ["spelling", "grammar", "punctuation", "typography", "heading", "wording"].includes(issue.type);
+        const pendingVerification = !issue.bbox && !["pdf_text", "ocr_text", "ai"].includes(issue.bboxSource || "");
         
         // Determine status from the new schema
         const status = issue.resolved ? "accepted" : (issue.ignored ? "dismissed" : "open");
@@ -140,7 +139,7 @@ export default function IssueList({
                   <p className="mt-1 text-[10px] text-amber-700">Retained from an earlier analysis. Review this finding before dismissing it.</p>
                 )}
                 {!issue.bbox && (
-                  <p className="mt-1 text-[10px] text-slate-500">{pendingVerification ? "Unverified candidate. Confirm the printed text before treating this as an error." : "Location could not be verified on the page."}</p>
+                  <p className="mt-1 text-[10px] text-slate-400">Positioning coordinates pending on canvas.</p>
                 )}
 
                 {issue.suggestedText && (

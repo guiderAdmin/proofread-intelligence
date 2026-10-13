@@ -172,7 +172,7 @@ export async function postAgentMessage(request: NextRequest) {
       }
       const located=(page.issues||[]).map((issue:any)=>({...issue}));
       snapIssuesToLayout(located,evidence.layoutItems);
-      located.push(...[...lintHeadingLayout(evidence.layoutItems), ...lintAlphabetSteps(evidence.layoutItems),...lintUnitLabels(evidence.layoutItems)].filter((heading:any)=>!located.some((issue:any)=>sameIssueOccurrence(issue,heading))));
+
       if (!recovered && JSON.stringify(located)===JSON.stringify(page.issues||[]))continue;
       const saved=await commitReconciledAnalysis({readCurrent:async()=>{
           const latest:any=await Page.findOne({bookId,pageNumber:n}).lean();
@@ -190,7 +190,7 @@ export async function postAgentMessage(request: NextRequest) {
     issueContext=compactIssues(pageIssueRows,`${message} ${selectedText}`,pageNumber,{sidebarIssueMap:body.sidebarIssueMap});
     const pageContext = retrievePageContext({text:currentPage?.structuredText||currentPage?.textExtract||"",query:message,selectedText});
     const activeIssue = activeIssueUid ? issueContext.find((issue:any)=>String(issue.uid)===activeIssueUid) : null;
-    const chapter = await getChapterContextForAnalysis({book,pageNumber,pdfPath,allowBuild:false,deadlineAt:evidenceDeadline});
+    const chapter = await getChapterContextForAnalysis({book,pageNumber});
     const indexContext = getPageContextFromStructure(book.structure,pageNumber);
     if (askedNumbers.length && /\b(?:where|locat(?:ion|e)|position)\b/i.test(message)) {
       const referenced=issueContext.filter((issue:any)=>askedNumbers.includes(issue.sidebarNumber));

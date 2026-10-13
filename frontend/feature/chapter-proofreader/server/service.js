@@ -9,6 +9,7 @@ import { extractBookStructure } from "../../../src/server/services/structure.js"
 import { storageRoot } from "../../../src/server/storage.js";
 import { getClient, resolveModel, waitForGeminiSlot } from "../../../src/server/services/gemini.js";
 import ChapterContext from "./ChapterContext.js";
+import { buildLocalSkillMemory } from "./local-skill-extractor.js";
 
 // Keep the persisted version stable so already-built chapter memories are
 // reused instead of triggering another paid rebuild. New memories use the
@@ -630,23 +631,12 @@ async function buildChapterContext({ book, chapter, record, pdfPath, deadlineAt 
   }).select("pageNumber textExtract").sort({ pageNumber: 1 }).lean();
   if (!pages.length) throw new Error(`No pages were indexed for ${record.title}`);
 
-  const chunks = splitChapterPages(pages);
-  const partialMemories = [];
-  let tokensUsed = 0;
-  for (const chunk of chunks) {
-    const pdfBytes = shouldAttachChapterVisual(chunk) && (await fs.stat(pdfPath)).size<=32*1024*1024 ? await extractRangePdf(pdfPath, chunk) : null;
-    const result = await generateMemory({ book, chapter: record, pages: chunk, pdfBytes, deadlineAt });
-    partialMemories.push(compactMemory(result.memory));
-    tokensUsed += result.tokensUsed;
-  }
-
-  // Merge structured section memories locally. This avoids another paid LLM
-  // synthesis call while retaining the essential facts from every section.
-  const memory = mergeMemories(partialMemories);
+  // Use the 100% offline Skill Builder instead of paid Gemini calls
+  const memory = buildLocalSkillMemory(chapter, pages);
 
   record.memory = memory;
   record.compactContext = renderChapterContext(record, record.startPage);
-  record.tokensUsed = tokensUsed;
+  record.tokensUsed = 0; // Offline costs 0 tokens!
   record.status = "ready";
   record.analyzedAt = new Date();
   await record.save();
@@ -702,29 +692,23 @@ export async function refreshEvidenceIndex(book) {
   return pages;
 }
 
-export async function getChapterContextForAnalysis({ book, pageNumber, pdfPath, allowBuild = false, deadlineAt }) {
-  const allPages=await refreshEvidenceIndex(book);
-  const chapter=getChapterForPage(book.structure,pageNumber);
-  if(!chapter)return {chapter:null,context:"",contextVersion:"unindexed",warnings:["Chapter boundaries are not yet available."]};
-  const pages=allPages.filter(p=>p.pageNumber>=chapter.startPage && p.pageNumber<=chapter.endPage);
-  const indexed=pages.filter(p=>p.evidenceIndexed || String(p.textExtract||"").length>=180);
-  const total=chapter.endPage-chapter.startPage+1;
-  let record=await ChapterContext.findOne({bookId:book._id,chapterKey:chapter.chapterKey});
-  // Never start unawaited model work. Partial chapters use explicit source evidence.
-  if(allowBuild && record && record.status==="pending" && indexed.length===total) {
-    const key=`${book._id}:${chapter.chapterKey}:${record.contentHash}`;
-    if(!activeBuilds.has(key))activeBuilds.set(key,buildChapterContext({book,chapter,record,pdfPath,deadlineAt})
-      .catch(async error=>{record.status="error";record.error=normalize(error?.message||error).slice(0,1000);await record.save().catch(()=>{});return null;})
-      .finally(()=>activeBuilds.delete(key)));
-    await activeBuilds.get(key);
-    record=await ChapterContext.findOne({bookId:book._id,chapterKey:chapter.chapterKey});
+export async function getChapterContextForAnalysis({ book, pageNumber }) {
+  const record = await ChapterContext.findOne({
+    bookId: book._id,
+    startPage: { $lte: pageNumber },
+    endPage: { $gte: pageNumber }
+  });
+
+  if (!record || record.status !== "ready") {
+    return { chapter: null, context: "", contextVersion: "none", warnings: [] };
   }
-  const warning=indexed.length<total ? `Chapter context currently covers ${indexed.length}/${total} pages; chapter-wide validation is incomplete.`:
-    chapter.confidence<.6 ? "Chapter boundaries remain uncertain; chapter-alignment checks require manual review.":
-    record?.status==="error" ? "Chapter memory could not be completed; source text remains available.":"";
-  return {chapter,context:record?.status==="ready"?renderChapterContext(record,pageNumber):localChapterContext(chapter,pages,pageNumber),
-    contextVersion:record?.status==="ready"?`${record.analysisVersion}:${record.contentHash.slice(0,12)}`:`evidence:${indexed.length}/${total}`,
-    warnings:warning?[warning]:[],degraded:Boolean(warning)};
+
+  return {
+    chapter: record,
+    context: renderChapterContext(record, pageNumber),
+    contextVersion: "manual",
+    warnings: []
+  };
 }
 
 export async function deleteChapterContexts(bookId) {

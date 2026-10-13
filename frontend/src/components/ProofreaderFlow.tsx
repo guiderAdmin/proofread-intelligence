@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { UploadStage } from "./stages/UploadStage";
+import ContextSetupStage from "./stages/ContextSetupStage";
 import { AnalysisStage } from "./stages/AnalysisStage";
 import { DashboardStage } from "./stages/DashboardStage";
 import dynamic from "next/dynamic";
@@ -21,6 +22,7 @@ const ReviewStage = dynamic(
 import { ExportStage } from "./stages/ExportStage";
 import { SettingsView } from "./system/SettingsView";
 import { ChapterMemoryEditor } from "./feature/ChapterMemoryEditor";
+
 
 const AppSidebar = dynamic(
   () => import("./system/AppSidebar").then((mod) => mod.AppSidebar),
@@ -37,7 +39,7 @@ interface SavedBook {
   title: string;
   originalName?: string;
   pageCount: number;
-  status: "queued" | "context_approval" | "processing" | "paused" | "done" | "error";
+  status: "setup" | "queued" | "context_approval" | "processing" | "paused" | "done" | "error";
   progress?: { done?: number; failed?: number };
   stats?: { issues?: number };
   createdAt?: string;
@@ -73,9 +75,9 @@ export default function ProofreaderFlow() {
   const [isClient, setIsClient] = useState(false);
   useEffect(() => setIsClient(true), []);
 
-  const [stage, setStage] = useState<"upload" | "analysis" | "dashboard" | "review" | "export">(() => {
+  const [stage, setStage] = useState<"upload" | "context_setup" | "analysis" | "dashboard" | "review" | "export">(() => {
     const saved = readSession("pf_stage");
-    return ["upload", "analysis", "dashboard", "review", "export"].includes(saved || "") ? saved as "upload" | "analysis" | "dashboard" | "review" | "export" : "upload";
+    return ["upload", "context_setup", "analysis", "dashboard", "review", "export"].includes(saved || "") ? saved as "upload" | "context_setup" | "analysis" | "dashboard" | "review" | "export" : "upload";
   });
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   const [sidebarActiveTab, setSidebarActiveTab] = useState<"proofreading" | "preview" | "settings">("proofreading");
@@ -129,7 +131,7 @@ export default function ProofreaderFlow() {
   const [activeJobId, setActiveJobId] = useState<string | null>(() => {
     return readSession("pf_jobId");
   });
-  const [analysisStatus, setAnalysisStatus] = useState<"queued" | "context_approval" | "processing" | "paused" | "done" | "error">("queued");
+  const [analysisStatus, setAnalysisStatus] = useState<"idle" | "setup" | "queued" | "context_approval" | "processing" | "paused" | "done" | "error">("idle");
   const [uploadPhase, setUploadPhase] = useState<{ active: boolean; percent: number }>({ active: false, percent: 0 });
   const [progress, setProgress] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -140,13 +142,9 @@ export default function ProofreaderFlow() {
   const [issues, setIssues] = useState<ProofreaderIssue[]>([]);
   const latestIssuesRef = useRef(issues);
   latestIssuesRef.current = issues;
-  const [isMemoryEditorOpen, setIsMemoryEditorOpen] = useState(false);
   const prevStatusRef = useRef(analysisStatus);
   
   useEffect(() => {
-    if (analysisStatus === "context_approval" && prevStatusRef.current !== "context_approval") {
-      setIsMemoryEditorOpen(true);
-    }
     prevStatusRef.current = analysisStatus;
   }, [analysisStatus]);
   
@@ -161,6 +159,7 @@ export default function ProofreaderFlow() {
     return Number.isSafeInteger(saved) && saved > 0 ? saved : null;
   });
   const [activeScanTypes, setActiveScanTypes] = useState<string[]>(["grammar", "object", "fact"]);
+  const [isMemoryEditorOpen, setIsMemoryEditorOpen] = useState(false);
   const [showTerminateConfirm, setShowTerminateConfirm] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
   useEffect(() => {
@@ -174,7 +173,7 @@ export default function ProofreaderFlow() {
   // The function remains alive until one worker request completes. Status GETs stay read-only.
   const workerRequestRef=useRef<Promise<void>|null>(null);
   useEffect(()=>{
-    if(!activeJobId || !["queued","processing"].includes(analysisStatus))return;
+    if(!activeJobId || !["queued","processing"].includes(analysisStatus) || stage === "context_setup")return;
     let cancelled=false,timer:ReturnType<typeof setTimeout>;
     const work=async()=>{
       if(cancelled)return;
@@ -193,7 +192,7 @@ export default function ProofreaderFlow() {
     };
     void work();
     return ()=>{cancelled=true;clearTimeout(timer);};
-  },[activeJobId,analysisStatus]);
+  },[activeJobId,analysisStatus,stage]);
 
   // ── Live bbox grounding ────────────────────────────────────────────────
   // Each poll returns raw backend issues (AI boxes). We cache the PDF-grounded
@@ -437,10 +436,11 @@ export default function ProofreaderFlow() {
     const boxSource = issue.bboxSource ?? issue.boxSource;
     const validBox = box && [box.xmin, box.ymin, box.xmax, box.ymax].every(Number.isFinite) &&
       box.xmin >= 0 && box.ymin >= 0 && box.xmax <= 1000 && box.ymax <= 1000 && box.xmax > box.xmin && box.ymax > box.ymin;
-    const bbox = boxSource === "unverified" ? undefined : validBox ? {
+    const bbox = validBox ? {
       x: box.xmin / 10, y: box.ymin / 10,
       w: (box.xmax - box.xmin) / 10, h: (box.ymax - box.ymin) / 10,
     } : issue.bbox;
+    const effectiveBoxSource = (boxSource === "unverified" && bbox) ? "ai" : (boxSource || (bbox ? "ai" : "unverified"));
     const categories: Record<string, string> = {
       spelling: "Grammar", grammar: "Grammar", punctuation: "Grammar", wording: "Grammar", flow: "Grammar",
       chapter_alignment: "Structure", unit_alignment: "Structure", heading: "Structure", learning_outcomes: "Pedagogy",
@@ -475,7 +475,7 @@ export default function ProofreaderFlow() {
       locationHint: issue.locationHint ?? issue.location ?? (pageNum ? `Page ${pageNum}` : ""),
       confidence: issue.confidence ?? 1.0,
       bbox,
-      bboxSource: boxSource,
+      bboxSource: effectiveBoxSource,
       resolved: issue.status === "accepted" || issue.status === "fixed" || !!issue.resolved,
       ignored: issue.status === "dismissed" || !!issue.ignored,
     };
@@ -537,9 +537,15 @@ export default function ProofreaderFlow() {
 
         setAnalysisStatus(live.book.status);
         setCompletedPages(done);
-        setIndexedPages(Number(live.book.progress?.indexed || 0));
+        const indexed = Number(live.book.progress?.indexed || 0);
+        setIndexedPages(indexed);
         setTotalPages(expected);
-        setProgress(expected ? Math.min(100, Math.round(((done + failed) / expected) * 100)) : 0);
+        const calcProgress = expected
+          ? done + failed >= expected
+            ? 100
+            : Math.min(99, Math.max(1, Math.round(((indexed * 0.25 + (done + failed) * 0.75) / expected) * 100)))
+          : 0;
+        setProgress(calcProgress);
 
         if (done > 0 && live.book.status !== "done") {
           setPages(backendPages.map((page: any) => ({
@@ -606,9 +612,18 @@ export default function ProofreaderFlow() {
         size: "Loading...", pages: saved.pageCount, eta: "0s",
       });
       setTotalPages(saved.pageCount);
-      setCompletedPages(payload.book.progress?.done || 0);
-      setIndexedPages(Number(payload.book.progress?.indexed || 0));
-      setProgress(saved.pageCount ? Math.round((((payload.book.progress?.done || 0) + (payload.book.progress?.failed || 0)) / saved.pageCount) * 100) : 0);
+      const done = Number(payload.book.progress?.done || 0);
+      const failed = Number(payload.book.progress?.failed || 0);
+      const indexed = Number(payload.book.progress?.indexed || 0);
+      const expected = Number(saved.pageCount || 0);
+      setCompletedPages(done);
+      setIndexedPages(indexed);
+      const calcProgress = expected
+        ? done + failed >= expected
+          ? 100
+          : Math.min(99, Math.max(1, Math.round(((indexed * 0.25 + (done + failed) * 0.75) / expected) * 100)))
+        : 0;
+      setProgress(calcProgress);
       setPages(backendPages.map((page: any) => ({ page_number: page.pageNumber, image_url: page.imageUrl })));
       setResponseData(data);
       const restoredIssues = mergeLiveIssues(data.issues, sameBook ? latestIssuesRef.current : [], fetchedReviewVersion);
@@ -646,7 +661,7 @@ export default function ProofreaderFlow() {
       }
       if (!isRestore) {
         setActiveIssueId(restoredIssues[0]?.id || null);
-        setStage(payload.book.status === "done" ? "dashboard" : "analysis");
+        setStage(payload.book.status === "done" ? "dashboard" : (payload.book.status === "setup" ? "context_setup" : "analysis"));
       }
       setSidebarActiveTab("proofreading");
       if (payload.book.status === "error" || payload.book.status === "paused") {
@@ -728,7 +743,7 @@ export default function ProofreaderFlow() {
 
     try {
       const file = selectedFile.rawFile;
-      const chunkSize = 9.5 * 1024 * 1024; // 9.5MB chunks to be safe under 10MB Cloudinary raw limit
+      const chunkSize = 10 * 1024 * 1024; // 10MB chunking for reliable local streaming
       const totalSize = file.size;
       const totalParts = Math.ceil(totalSize / chunkSize);
       uploadPartsRef.current = totalParts;
@@ -778,7 +793,7 @@ export default function ProofreaderFlow() {
 
         if (!uploadRes.ok) {
           const errText = await uploadRes.text().catch(() => "");
-          console.error("Cloudinary chunk error:", errText);
+          console.error("Chunk upload error:", errText);
           throw new Error(`PDF upload failed for part ${currentPart}: ${uploadRes.status} ${uploadRes.statusText} - ${errText}`);
         }
         if (version !== viewVersionRef.current) return;
@@ -803,6 +818,7 @@ export default function ProofreaderFlow() {
           language: language.toLowerCase().includes("hindi") ? "hindi" : "english",
           bookType: "textbook",
           proofreadingInstructions: instructions,
+          setupMode: true,
         }),
       });
       let created: any = {};
@@ -819,7 +835,10 @@ export default function ProofreaderFlow() {
       setActiveJobId(jobId);
       setActivePdfFilename(null);
       setTotalPages(book.pageCount || 0);
+      setAnalysisStatus(book.status || "setup");
       void refreshSavedBooks();
+      
+      setStage("context_setup");
 
       const poll = async () => {
         if (version !== viewVersionRef.current) return "stale";
@@ -846,8 +865,14 @@ export default function ProofreaderFlow() {
         const expected = Number(liveBook.pageCount || backendPages.length || 0);
         setTotalPages(expected);
         setCompletedPages(done);
-        setIndexedPages(Number(liveBook.progress?.indexed || 0));
-        setProgress(expected ? Math.min(100, Math.round(((done + failed) / expected) * 100)) : 0);
+        const indexed = Number(liveBook.progress?.indexed || 0);
+        setIndexedPages(indexed);
+        const calcProgress = expected
+          ? done + failed >= expected
+            ? 100
+            : Math.min(99, Math.max(1, Math.round(((indexed * 0.25 + (done + failed) * 0.75) / expected) * 100)))
+          : 0;
+        setProgress(calcProgress);
         setPages(backendPages.map((page: any) => ({
           page_number: page.pageNumber,
           image_url: page.imageUrl,
@@ -1027,7 +1052,7 @@ export default function ProofreaderFlow() {
 
         // ── Load the original PDF if available, otherwise create a blank report ─
         let srcDoc: Awaited<ReturnType<typeof PDFDocument.load>> | null = null;
-        let srcPages: { getSize: () => { width: number; height: number } }[] = [];
+        let srcPages: any[] = [];
 
         if (selectedFile?.rawFile) {
           const ab = await selectedFile.rawFile.arrayBuffer();
@@ -1059,10 +1084,30 @@ export default function ProofreaderFlow() {
           // Original page dimensions
           let origW = 595; // A4 default
           let origH = 842;
-          if (srcPages[pageIdx]) {
-            const sz = srcPages[pageIdx].getSize();
-            origW = sz.width;
-            origH = sz.height;
+          let embeddedPage: any = null;
+
+          if (srcDoc && srcPages[pageIdx]) {
+            try {
+              const srcPage = srcPages[pageIdx];
+              const crop = srcPage.getCropBox();
+              const ep = await outDoc.embedPage(srcPage, {
+                left: crop.x,
+                bottom: crop.y,
+                right: crop.x + crop.width,
+                top: crop.y + crop.height,
+              });
+              if (ep) {
+                embeddedPage = ep;
+                origW = ep.width;
+                origH = ep.height;
+              }
+            } catch (embedErr) {
+              console.warn(`Could not embed page ${pageIdx + 1}:`, embedErr);
+            }
+          } else if (srcPages[pageIdx]) {
+            const crop = srcPages[pageIdx].getCropBox();
+            origW = crop.width;
+            origH = crop.height;
           }
 
           // New page is same size as original
@@ -1072,21 +1117,14 @@ export default function ProofreaderFlow() {
           const scaledW = origW * SCALE;
           const scaledH = origH * SCALE;
 
-          if (srcDoc && srcPages[pageIdx]) {
-            try {
-              const [embeddedPage] = await outDoc.embedPdf(srcDoc, [pageIdx]);
-              if (embeddedPage) {
-                // pdf-lib origin is bottom-left; place scaled page at top-left
-                newPage.drawPage(embeddedPage, {
-                  x: 0,
-                  y: origH - scaledH,
-                  width: scaledW,
-                  height: scaledH,
-                });
-              }
-            } catch (embedErr) {
-              console.warn(`Could not embed page ${pageIdx + 1}:`, embedErr);
-            }
+          if (embeddedPage) {
+            // pdf-lib origin is bottom-left; place scaled page at top-left
+            newPage.drawPage(embeddedPage, {
+              x: 0,
+              y: origH - scaledH,
+              width: scaledW,
+              height: scaledH,
+            });
           }
 
           // ── Separator lines ───────────────────────────────────────────────
@@ -1144,6 +1182,8 @@ export default function ProofreaderFlow() {
             bx: number;
             bw: number;
             bCenterY: number;
+            bUnderlineY: number;
+            byFromBottom: number;
             drawX?: number;
           }
 
@@ -1163,6 +1203,7 @@ export default function ProofreaderFlow() {
 
               const byFromBottom = origH - scaledH + ((1 - ((ann.bbox?.y ?? 0) + (ann.bbox?.h ?? 0)) / 100) * scaledH);
               const bCenterY = byFromBottom + bh / 2;
+              const bUnderlineY = byFromBottom + (bh * 0.15); // Move UP by 15% of line height to sit on baseline
 
               const maxCharsPerLine = Math.floor(marginW / AVG_CHAR_W);
               const titleLines = wrapText(ann.label, maxCharsPerLine);
@@ -1216,7 +1257,7 @@ export default function ProofreaderFlow() {
                 boxY = currentMarginY;
               }
 
-              marginBoxes.push({ ann, boxH, boxY, titleLines, inlineSegs, bx, bw, bCenterY });
+              marginBoxes.push({ ann, boxH, boxY, titleLines, inlineSegs, bx, bw, bCenterY, bUnderlineY, byFromBottom });
               currentMarginY = boxY - boxH - 4;
             } catch (err: any) {
               console.warn(`Error in pass 1 for ${ann.label}`, err);
@@ -1271,7 +1312,7 @@ export default function ProofreaderFlow() {
 
           // Fourth pass: Draw them
           for (const box of marginBoxes) {
-            const { ann, boxH, boxY, titleLines, inlineSegs, bx, bw, bCenterY, drawX } = box as any;
+            const { ann, boxH, boxY, titleLines, inlineSegs, bx, bw, bCenterY, drawX, bUnderlineY, byFromBottom } = box as any;
             const finalDrawX = drawX ?? marginX;
             const isResolved = ann.resolved;
             const color = isResolved ? GREEN : (ann.markType === "circle" ? BLUE : ann.markType === "square" ? PURPLE : ann.markType === "highlight" ? rgb(0.8, 0.6, 0.1) : RED);
@@ -1281,11 +1322,11 @@ export default function ProofreaderFlow() {
                 if (ann.markType === "circle") {
                   newPage.drawCircle({ x: bx + bw / 2, y: bCenterY, size: Math.max(bw, (ann.bbox.h / 100 * scaledH)) / 2, borderWidth: 1.5, borderColor: BLUE, opacity: 0.85 });
                 } else if (ann.markType === "square") {
-                  newPage.drawRectangle({ x: bx, y: bCenterY - (ann.bbox.h / 100 * scaledH)/2, width: bw, height: (ann.bbox.h / 100 * scaledH), borderWidth: 1.5, borderColor: PURPLE, opacity: 0.85 });
+                  newPage.drawRectangle({ x: bx, y: byFromBottom, width: bw, height: (ann.bbox.h / 100 * scaledH), borderWidth: 1.5, borderColor: PURPLE, opacity: 0.85 });
                 } else if (ann.markType === "highlight") {
-                  newPage.drawRectangle({ x: bx, y: bCenterY - (ann.bbox.h / 100 * scaledH)/2, width: bw, height: (ann.bbox.h / 100 * scaledH), color: rgb(1, 0.9, 0.2), opacity: 0.4 });
+                  newPage.drawRectangle({ x: bx, y: byFromBottom, width: bw, height: (ann.bbox.h / 100 * scaledH), color: rgb(1, 0.9, 0.2), opacity: 0.4 });
                 } else {
-                  newPage.drawLine({ start: { x: bx, y: bCenterY - (ann.bbox.h / 100 * scaledH)/2 }, end: { x: bx + bw, y: bCenterY - (ann.bbox.h / 100 * scaledH)/2 }, color: isResolved ? GREEN : RED, thickness: 1.5 });
+                  newPage.drawLine({ start: { x: bx, y: bUnderlineY }, end: { x: bx + bw, y: bUnderlineY }, color: isResolved ? GREEN : RED, thickness: 1.5 });
                 }
 
                 // ── Connector dashed line ──────────────────────────────────────
@@ -1519,10 +1560,7 @@ export default function ProofreaderFlow() {
     activeJobIdRef.current = null;
     setActiveJobId(null);
 
-    // DO NOT delete the temporary file from Cloudinary storage here.
-    // The Vercel function requires this file to exist so it can download it to
-    // /tmp when resuming the paused book. It is deleted only when the proofread
-    // is permanently deleted via `deleteSavedBook`.
+    // Source files are preserved in local persistent storage so paused books can resume.
     setActivePdfFilename(null);
 
     setSelectedFile(null);
@@ -1572,9 +1610,9 @@ export default function ProofreaderFlow() {
         onNavigatePage={(page) => { setCurrentPage(page); setStage("review"); }}
         onAnalysisAction={async () => {
           if (!activeJobId || !selectedFile) return;
-          const saved = savedBooks.find((book) => book.id === activeJobId) || {
+          const saved: SavedBook = savedBooks.find((book) => book.id === activeJobId) || {
             id: activeJobId, title: selectedFile.subject, originalName: selectedFile.name,
-            pageCount: totalPages, status: analysisStatus,
+            pageCount: totalPages, status: analysisStatus === "idle" ? "queued" : analysisStatus,
           };
           await openSavedBook(saved, true);
         }}
@@ -1627,10 +1665,11 @@ export default function ProofreaderFlow() {
                     { key: "review",   num: "04", label: "Review",       icon: Edit3       },
                     { key: "export",   num: "05", label: "Export",       icon: Download    },
                   ].map((step, idx) => {
-                    const isCompleted = idx < stageOrder.indexOf(stage);
-                    const isActive = stage === step.key;
+                    const effectiveStage = stage === "context_setup" ? "analysis" : stage;
+                    const isCompleted = idx < stageOrder.indexOf(effectiveStage);
+                    const isActive = effectiveStage === step.key;
                     const isAvailable = step.key === "upload"
-                      || (step.key === "analysis" ? !!activeJobId : false)
+                      || (step.key === "analysis" ? (!!activeJobId || stage === "context_setup") : false)
                       // Dashboard and Review unlock as soon as 1 page is done
                       || ((step.key === "dashboard" || step.key === "review") && (!!responseData || completedPages > 0))
                       // Export only after full completion
@@ -1711,6 +1750,25 @@ export default function ProofreaderFlow() {
                         onFileNameChange={(newName) => setSelectedFile(prev => prev ? { ...prev, name: newName } : null)}
                         savedBooks={savedBooks} savedBooksLoading={savedBooksLoading} onOpenSaved={openSavedBook}
                         onDeleteSaved={deleteSavedBook}
+                      />
+                    </motion.div>
+                  )}
+
+                  {stage === "context_setup" && (
+                    <motion.div
+                      key="context_setup"
+                      initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.2 }}
+                      className="flex-1 flex flex-col overflow-hidden bg-slate-50"
+                    >
+                      <ContextSetupStage 
+                        jobId={activeJobId || ""} 
+                        totalPages={totalPages} 
+                        onComplete={() => {
+                          setStage("analysis");
+                          setAnalysisStatus("queued");
+                          void refreshSavedBooks();
+                        }} 
                       />
                     </motion.div>
                   )}

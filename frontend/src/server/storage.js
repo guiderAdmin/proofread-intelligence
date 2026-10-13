@@ -1,10 +1,10 @@
+import fs from "fs";
 import fsp from "fs/promises";
 import path from "path";
 import os from "os";
 import crypto from "crypto";
 import { HttpError } from "./validation.js";
-// AWS SDK removed — using Cloudinary
-
+// Fully local storage provider
 export const MAX_PDF_BYTES = 250 * 1024 * 1024;
 export const MAX_PDF_PARTS = 64;
 const downloadsInFlight = new Map();
@@ -31,11 +31,8 @@ export function pdfObjectUrl(objectKey, partIndex = 0, pdfParts = 1) {
   if (!Number.isSafeInteger(partIndex) || partIndex < 0 || partIndex >= parts) {
     throw new HttpError(400, "Invalid PDF upload part index");
   }
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  if (!cloudName) throw new Error("Cloudinary upload storage is not configured");
   const partKey = parts > 1 ? `${objectKey}.part${partIndex}` : objectKey;
-  const downloadKey = partKey.toLowerCase().endsWith(".pdf") ? partKey : `${partKey}.pdf`;
-  return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/raw/upload/${downloadKey.split("/").map(encodeURIComponent).join("/")}`;
+  return `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/local-storage/${encodeURIComponent(partKey)}`;
 }
 
 /**
@@ -44,15 +41,20 @@ export function pdfObjectUrl(objectKey, partIndex = 0, pdfParts = 1) {
  */
 export function storageRoot() {
   const custom = process.env.PROOFDESK_STORAGE_DIR;
+  let root;
   if (custom) {
-    process.env.UPLOADS_DIR = custom;
-    return custom;
+    root = path.isAbsolute(custom) ? custom : path.resolve(process.cwd(), custom);
+  } else {
+    // VERCEL env var is automatically set to "1" in all Vercel deployments.
+    root = process.env.VERCEL
+      ? os.tmpdir()
+      : path.resolve(process.cwd(), ".data", "uploads");
   }
-  // VERCEL env var is automatically set to "1" in all Vercel deployments.
-  const root = process.env.VERCEL
-    ? os.tmpdir()
-    : path.join(process.cwd(), ".data", "uploads");
   process.env.UPLOADS_DIR = root;
+  try {
+    if (!fs.existsSync(root)) fs.mkdirSync(root, { recursive: true });
+  } catch {}
+  maybeScheduleStagingCleanup();
   return root;
 }
 
@@ -74,8 +76,8 @@ export function tempPdfPath(bookId) {
 }
 
 /**
- * Download a PDF from Cloudinary to a local path for processing.
- * objectKey = "proofreader_assets/pdf_UUID_name" (no .pdf extension for raw resources)
+ * Reassemble uploaded PDF parts to local destination file for processing.
+ * objectKey = "proofreader_assets/pdf_UUID_name"
  */
 export async function downloadPdfObject(objectKey, pdfParts, destination) {
   validateUploadKey(objectKey);
@@ -140,9 +142,40 @@ export async function deleteAllPageImages(bookId, pageCount) {
   for (let i = 1; i <= pageCount; i += 1) {
     await deletePageImage(bookId, i);
   }
-  // Try to clean up the directory
+  // Recursively clean up the directory
   const dirPath = path.join(storageRoot(), String(bookId));
-  await fsp.rmdir(dirPath).catch(() => {});
+  await fsp.rm(dirPath, { recursive: true, force: true }).catch(() => {});
+}
+
+/**
+ * Permanently and safely deletes all stored assets for a book:
+ * - Its local directory in storageRoot containing PDF, page images, and chapter memory JSONs
+ * - Any stray legacy PDF file outside storageRoot (e.g. /tmp)
+ * - Temporary processing PDF file
+ */
+export async function deleteBookStorage(bookId, filePath) {
+  const safeId = String(bookId).replace(/[^a-f0-9]/gi, "");
+  if (!safeId || safeId.length !== 24) return;
+
+  const storageDir = storageRoot();
+  const bookDir = path.resolve(storageDir, safeId);
+
+  // Security guard: ensure bookDir is strictly within storageDir
+  if (bookDir.startsWith(path.resolve(storageDir))) {
+    await fsp.rm(bookDir, { recursive: true, force: true }).catch(() => {});
+  }
+
+  // If filePath was stored elsewhere (e.g. legacy /tmp path), delete that specific file too
+  if (filePath && typeof filePath === "string" && filePath !== "pending") {
+    const resolvedPath = path.resolve(filePath);
+    if (resolvedPath !== path.resolve("/") && resolvedPath.endsWith(".pdf")) {
+      await fsp.unlink(resolvedPath).catch(() => {});
+    }
+  }
+
+  // Clean up any temp PDF in os.tmpdir
+  const tmpPdf = tempPdfPath(safeId);
+  await fsp.unlink(tmpPdf).catch(() => {});
 }
 
 export async function deleteUploadObject(objectKey, pdfParts) {
@@ -159,4 +192,33 @@ export async function deleteUploadObject(objectKey, pdfParts) {
     const targetPath = path.join(storageDir, partKey);
     await fsp.unlink(targetPath).catch(() => {});
   }
+}
+
+let lastCleanup = 0;
+function maybeScheduleStagingCleanup() {
+  const now = Date.now();
+  if (now - lastCleanup > 3600 * 1000) {
+    lastCleanup = now;
+    setTimeout(() => { void cleanStagedUploads(); }, 2000);
+  }
+}
+
+/**
+ * Clean up staging upload chunks in proofreader_assets that are older than maxAgeMs
+ * (default: 2 hours). This prevents stranded partial/abandoned uploads from leaking storage.
+ */
+export async function cleanStagedUploads(maxAgeMs = 2 * 60 * 60 * 1000) {
+  try {
+    const assetsDir = path.join(storageRoot(), "proofreader_assets");
+    const entries = await fsp.readdir(assetsDir, { withFileTypes: true }).catch(() => []);
+    const now = Date.now();
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const filePath = path.join(assetsDir, entry.name);
+      const stat = await fsp.stat(filePath).catch(() => null);
+      if (stat && now - stat.mtimeMs > maxAgeMs) {
+        await fsp.unlink(filePath).catch(() => {});
+      }
+    }
+  } catch {}
 }

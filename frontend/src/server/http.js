@@ -5,11 +5,13 @@ export { HttpError, readJsonBody, validateBookId, validatePageNumber, validateCu
 export function assertSameOrigin(request) {
   if (process.env.PROOFDESK_ALLOW_CROSS_ORIGIN === "true") return;
   const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  if (!origin || !host) return;
+  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (!origin || !rawHost) return;
+  const host = rawHost.split(",")[0].trim();
   try {
     if (new URL(origin).host !== host) throw new HttpError(403, "Cross-origin request rejected");
-  } catch {
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
     throw new HttpError(403, "Cross-origin request rejected");
   }
 }

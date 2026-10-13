@@ -17,10 +17,13 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     
-    const storageDir = storageRoot();
+    const storageDir = path.resolve(storageRoot());
     await fs.mkdir(storageDir, { recursive: true });
     
-    const targetPath = path.join(storageDir, publicId);
+    const targetPath = path.resolve(storageDir, publicId);
+    if (!targetPath.startsWith(storageDir)) {
+      return NextResponse.json({ error: "Invalid upload path" }, { status: 400 });
+    }
     
     await fs.mkdir(path.dirname(targetPath), { recursive: true });
     

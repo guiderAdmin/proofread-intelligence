@@ -14,12 +14,15 @@ export async function GET(_request: Request, { params }: { params: { id: string;
     const page: any = await Page.findOne({ bookId: params.id, pageNumber }).lean();
     if (!page?.imagePath) throw new HttpError(404, "Page image is not ready");
 
-    // Cloudinary URL (Vercel-deployed) — redirect directly
+    // URL redirect (e.g. /api/local-image)
     if (page.imagePath.startsWith("http")) {
       return NextResponse.redirect(page.imagePath, { status: 302 });
     }
+    if (page.imagePath.startsWith("/")) {
+      return NextResponse.redirect(new URL(page.imagePath, _request.url), { status: 302 });
+    }
 
-    // Local filesystem fallback (local dev with persistent storage)
+    // Local filesystem path fallback
     const { existsSync, createReadStream } = await import("fs");
     const { Readable } = await import("stream");
     if (!existsSync(page.imagePath)) throw new HttpError(404, "Page image is not ready");

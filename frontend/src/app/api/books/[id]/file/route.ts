@@ -3,7 +3,7 @@ import Book from "@/server/models/Book.js";
 import { connectDb } from "@/server/db.js";
 import { apiError, HttpError, validateBookId } from "@/server/http.js";
 import { pdfContentDisposition } from "@/server/validation.js";
-import { MAX_PDF_BYTES, pdfObjectUrl, validatePdfParts } from "@/server/storage.js";
+import { bookPdfPath } from "@/server/storage.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,9 +16,19 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     if (!book) throw new HttpError(404, "Proofread not found");
 
     const { existsSync, createReadStream } = await import("fs");
-    if (!book?.filePath || !existsSync(book.filePath)) throw new HttpError(404, "PDF file is unavailable");
+    let targetPath = book?.filePath;
+    if (!targetPath || !existsSync(targetPath)) {
+      // Self-heal: check canonical path in local persistent storageRoot
+      const canonicalPath = bookPdfPath(book._id, book.originalName);
+      if (existsSync(canonicalPath)) {
+        targetPath = canonicalPath;
+        await Book.updateOne({ _id: book._id }, { $set: { filePath: canonicalPath } }).catch(() => {});
+      } else {
+        throw new HttpError(404, "PDF file is unavailable");
+      }
+    }
     
-    const stream = createReadStream(book.filePath);
+    const stream = createReadStream(targetPath);
     const body = new ReadableStream({
       start(controller) {
         stream.on("data", (chunk: any) => controller.enqueue(new Uint8Array(chunk)));
@@ -38,6 +48,9 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       },
     });
   } catch (error) {
+    if (error instanceof HttpError && error.status === 404) {
+      return apiError(error, "PDF file is unavailable");
+    }
     console.error("PDF File Route Error:", error);
     return apiError(error, "Unable to read PDF");
   }

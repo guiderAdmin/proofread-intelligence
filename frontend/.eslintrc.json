@@ -2,7 +2,7 @@
   "extends": ["next/core-web-vitals"],
   "overrides": [
     {
-      "files": ["src/server/**/*.js", "feature/**/server/**/*.js", "next.config.mjs"],
+      "files": ["src/server/**/*.js", "feature/**/server/**/*.js", "next.config.mjs", "tests/**/*.mjs"],
       "parser": "espree",
       "parserOptions": {
         "ecmaVersion": "latest",

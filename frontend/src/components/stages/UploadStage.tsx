@@ -8,7 +8,7 @@ interface SavedBookSummary {
   title: string;
   originalName?: string;
   pageCount: number;
-  status: "queued" | "context_approval" | "processing" | "paused" | "done" | "error";
+  status: "setup" | "queued" | "context_approval" | "processing" | "paused" | "done" | "error";
   progress?: { done?: number; failed?: number };
   stats?: { issues?: number };
   createdAt?: string;
@@ -198,10 +198,10 @@ export function UploadStage({ selectedFile, onFileSelect, onStartAnalysis, saved
                 const complete = Number(book.progress?.done || 0);
                 const progress = book.pageCount ? Math.round((complete / book.pageCount) * 100) : 0;
                 return (
-                  <button 
+                  <div 
                     key={book.id} 
-                    type="button" 
-                    disabled={openingBookId !== null}
+                    role="button"
+                    tabIndex={0}
                     onClick={async () => {
                       if (openingBookId) return;
                       setOpeningBookId(book.id);
@@ -211,7 +211,18 @@ export function UploadStage({ selectedFile, onFileSelect, onStartAnalysis, saved
                         setOpeningBookId(null);
                       }
                     }} 
-                    className={`w-full px-5 py-3.5 flex items-center gap-3.5 text-left transition-colors group ${openingBookId === book.id ? 'bg-slate-50 opacity-80' : 'hover:bg-slate-50/80'}`}
+                    onKeyDown={async (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        if (openingBookId) return;
+                        setOpeningBookId(book.id);
+                        try {
+                          await onOpenSaved?.(book);
+                        } finally {
+                          setOpeningBookId(null);
+                        }
+                      }
+                    }}
+                    className={`w-full px-5 py-3.5 flex items-center gap-3.5 text-left transition-colors group ${openingBookId === book.id ? 'bg-slate-50 opacity-80' : 'hover:bg-slate-50/80'} ${openingBookId !== null ? 'pointer-events-none' : ''}`}
                   >
                     <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 group-hover:text-brand-600 group-hover:border-brand-200 group-hover:bg-brand-50/50 transition-all">
                       {openingBookId === book.id ? (
@@ -249,7 +260,7 @@ export function UploadStage({ selectedFile, onFileSelect, onStartAnalysis, saved
                       <Trash2 className="h-4 w-4" />
                     </button>
                     <ChevronRight className="h-4 w-4 ml-1 text-slate-300 group-hover:text-brand-500 transition-colors" />
-                  </button>
+                  </div>
                 );
               })}
             </div>

@@ -22,7 +22,7 @@ import {
   refreshEvidenceIndex,
   buildAllChapterContexts,
 } from "../../../feature/chapter-proofreader/index.js";
-import { uploadPageImage, deleteAllPageImages, deleteUploadObject, downloadPdfObject, tempPdfPath } from "../storage.js";
+import { uploadPageImage, deleteAllPageImages, deleteUploadObject, downloadPdfObject, tempPdfPath, deleteBookStorage, bookPdfPath } from "../storage.js";
 import { HttpError } from "../validation.js";
 import { commitReconciledAnalysis, mergeDetectedIssues } from "./issue-reconciliation.js";
 import { lintPageText } from "./linter.js";
@@ -100,23 +100,30 @@ export function getQueueState() {
 
 /**
  * Ensure the book PDF is available locally for processing.
- * On Vercel, the local file disappears between invocations, so we re-download
- * from Cloudinary using the stored cloudinaryPdfKey.
  */
 export async function ensureLocalPdf(book) {
-  // Prefer the stored filePath if it exists (local dev or same invocation)
+  // Prefer the stored filePath if it exists
   if (book.filePath && book.filePath !== "pending") {
     try {
       await fs.access(book.filePath);
       return book.filePath;
     } catch {
-      // File is gone (Vercel ephemeral filesystem) — fall through to re-download
+      // File is gone or moved
     }
   }
-  const key = book.cloudinaryPdfKey;
-  if (!key) throw new Error(`Book ${book._id} has no cloudinaryPdfKey and no local filePath`);
+
+  // Self-heal: check canonical local storage path
+  const canonical = bookPdfPath(book._id, book.originalName);
+  try {
+    await fs.access(canonical);
+    await Book.updateOne({ _id: book._id }, { $set: { filePath: canonical } }).catch(() => {});
+    return canonical;
+  } catch {}
+
+  const key = book.pdfStorageKey || book.cloudinaryPdfKey;
+  if (!key) throw new Error(`Book ${book._id} has no source PDF key and no local filePath`);
   const dest = tempPdfPath(book._id);
-  try { await fs.access(dest); return dest; } catch { /* Cold instance: restore source. */ }
+  try { await fs.access(dest); return dest; } catch { /* Restore source parts */ }
   await downloadPdfObject(key, book.pdfParts, dest);
   return dest;
 }
@@ -244,9 +251,7 @@ export async function prepareEvidencePage(pageDoc, book, {deadlineAt, loadEviden
   const evidence=loadEvidence ? await loadEvidence() : await withPdf(await ensureLocalPdf(book),
     doc=>extractPageEvidence(doc,pageDoc.pageNumber,{language:book.language,deadlineAt}));
   const layout=evidence.layoutItems||[];
-  const detected=[...lintPageText({text:evidence.text,pageNumber:pageDoc.pageNumber,pageCount:book.pageCount}),
-    ...lintHeadingLayout(layout),...lintAlphabetSteps(layout),...lintUnitLabels(layout)];
-  snapIssuesToLayout(detected,layout);
+  const detected=[];
   const saved=await commitReconciledAnalysis({
     readCurrent:async()=>{const latest=await Page.findOne(claimFilter).lean();if(latest){snapIssuesToLayout(latest.issues,layout);latest.issues=mergeDetectedIssues(latest.issues);}return latest;},
     detected:partitionGroundedFindings(detected).verified,markUnseen:false,
@@ -277,13 +282,13 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
     const saved=await prepareEvidencePage(pageDoc,book,{deadlineAt});
     if(saved) {
       emit(book._id,"page",{page:serializePage(saved)});
-      await refreshEvidenceIndex(book);
+      // Automated chapter indexing has been disabled; relying on manual contexts.
       await refreshBookStats(book._id);
     }
     return;
   }
 
-  // Ensure PDF is available locally (downloads from Cloudinary if needed on Vercel)
+  // Ensure PDF is available locally
   const pdfPath = await ensureLocalPdf(book);
 
   const scale = Number(process.env.RENDER_SCALE || 1.15);
@@ -318,11 +323,8 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
   } finally {
     await fs.unlink(tempImagePath).catch(() => {});
   }
-  const deterministicIssues = [...lintPageText({ text: pageDoc.textExtract, pageNumber: pageDoc.pageNumber, pageCount: book.pageCount }), ...lintHeadingLayout(layoutItems,{pageNumber:pageDoc.pageNumber}), ...lintAlphabetSteps(layoutItems),...lintUnitLabels(layoutItems)];
-  snapIssuesToLayout(deterministicIssues, layoutItems);
-  const rejectedLocal = deterministicIssues.filter(issue => !["pdf_text", "ocr_text"].includes(issue.boxSource));
-  if (rejectedLocal.length) analysisWarnings.push(`${rejectedLocal.length} extracted-text candidates were withheld because their printed location could not be verified.`);
-  const verifiedDeterministicIssues = deterministicIssues.filter(issue => ["pdf_text", "ocr_text"].includes(issue.boxSource));
+  const deterministicIssues = [];
+  const verifiedDeterministicIssues = [];
   // Save local detections before a remote request: an outage or malformed
   // response must not erase findings that were already verified in page text.
   const savedEvidence = await commitReconciledAnalysis({
@@ -522,22 +524,7 @@ export async function claimBatch({bookId,limit=batchSize()}={}) {
       continue;
     }
     
-    if (!needsEvidence && !preparing) {
-      const bookObj = await Book.findById(bId).select("chapterAnalysis status").lean();
-      if (bookObj && bookObj.status !== "context_approval" && !bookObj.chapterAnalysis?.contextApproved) {
-        // Evidence is prepared. Time to pause for context approval.
-        await Book.updateOne({_id: bId}, { $set: { status: "context_approval" } });
-        activeBookIdsArr.splice(bIdx, 1);
-        if(bIdx>=activeBookIdsArr.length)bIdx=0;
-        
-        // Trigger background build of all chapters
-        const bookDoc = await Book.findById(bId);
-        const pdfPath = await ensureLocalPdf(bookDoc);
-        buildAllChapterContexts(bookDoc, pdfPath).catch(err => console.error("Background context build failed:", err));
-        
-        continue;
-      }
-    }
+
 
     const updated = await Page.findOneAndUpdate(
       { bookId: bId, status: "pending",...(needsEvidence?{evidencePrepared:{$ne:true}}:{}) },
@@ -771,20 +758,16 @@ export async function reanalyzePage(bookId, pageNumber) {
 }
 
 export async function removeBookFiles(bookId) {
-  await deleteChapterContexts(bookId);
-  // Delete all rendered page images from Cloudinary
+  await deleteChapterContexts(bookId).catch(() => {});
   const book = await Book.findById(bookId).lean();
   if (book) {
-    // Delete Cloudinary page images
-    if (book.pageCount) {
-      await deleteAllPageImages(String(bookId), book.pageCount).catch(() => {});
+    const storageKey = book.pdfStorageKey || book.cloudinaryPdfKey;
+    if (storageKey) {
+      await deleteUploadObject(storageKey, book.pdfParts).catch(() => {});
     }
-    // Delete the source PDF from Cloudinary
-    if (book.cloudinaryPdfKey) {
-      await deleteUploadObject(book.cloudinaryPdfKey, book.pdfParts).catch(() => {});
-    }
-    // Clean up any local temp files
-    const tmpPdf = tempPdfPath(bookId);
-    await fs.unlink(tmpPdf).catch(() => {});
+    // Delete all files and the directory for this book (PDF, page images, chapter memories)
+    await deleteBookStorage(bookId, book.filePath).catch(() => {});
+  } else {
+    await deleteBookStorage(bookId).catch(() => {});
   }
 }

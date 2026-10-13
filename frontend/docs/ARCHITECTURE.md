@@ -2,9 +2,9 @@
 
 ## User workflow
 
-1. The browser requests signed Cloudinary upload tickets and uploads the PDF in chunks of approximately 9.5 MB. The whole file is limited to 250 MB and at most 64 parts.
+1. The browser requests local upload tickets and uploads the PDF in multipart chunks of 10 MB directly to `/api/upload-local`. The whole file is limited to 250 MB and at most 64 parts.
 2. `POST /api/analyze` creates a MongoDB `Book`, streams the parts into a private staging file, validates the PDF signature, atomically publishes the local file, and creates one durable `Page` job per PDF page. Partial failures remove orphan page jobs and multipart source assets.
-3. A MongoDB worker lease throttles analysis across Node processes. Atomic page claims carry a run identifier so abandoned workers cannot overwrite newer work. Original PDFs and rendered JPEG pages remain in Cloudinary until the saved book is deleted.
+3. A MongoDB worker lease throttles analysis across Node processes. Atomic page claims carry a run identifier so abandoned workers cannot overwrite newer work. Original PDFs and rendered JPEG pages remain in persistent local storage (`/app/.data/uploads`) until the saved book is deleted.
 4. PDF text and word geometry provide deterministic checks and evidence locations. Sparse/scanned pages or unresolved quotations can also use Tesseract OCR. Gemini reviews one full-page attachment in a single request. No quadrant crops, automatic revisit, model fallback, or application/SDK retry is enabled. Valid results are saved before completion; previous findings and review decisions survive omissions. The single full-page image is rendered with a bounded 1600–2000-pixel longest edge for readability. Small native PDFs can be attached directly; large/scanned sources use images and OCR to avoid parsing the entire book again with pdf-lib. Repeated errors receive separate findings when their locations differ.
 5. Reanalysis reconciles findings with saved findings and review decisions. A page revision and conditional update prevent a review decision arriving during analysis from being overwritten. Failed/truncated model output is surfaced as a failure rather than an apparently clean result.
 6. The UI polls durable job state. Review decisions update one issue atomically. Manual marks are validated and saved in request order; job switches flush pending saves. CSV/JSON and annotated PDF exports use saved findings.
@@ -30,10 +30,10 @@ OCR uses a separate lossless render at a requested 300 DPI, capped at 3200 pixel
 ## Controls and remaining limits
 
 - Upload keys, multipart counts, PDF size/signature, route IDs, JSON bodies, and manual-mark geometry are validated. Local downloads have private permissions and are published atomically; parallel workers share in-flight downloads.
-- PDF responses apply backpressure, stop remote downloads when cancelled, and use safe Unicode filename headers. Remote storage requests have time limits.
+- PDF responses apply backpressure, stop downloads when cancelled, and use safe Unicode filename headers.
 - Mutating API calls reject cross-origin browser requests by default. Credentials stay server-side. Optional application-wide Basic authentication requires both `PROOFDESK_BASIC_*` settings and HTTPS.
-- Cloudinary URLs in this implementation are ordinary delivery URLs; application authentication does not make those assets private. A public multi-user service needs authenticated storage delivery plus user ownership on all book/page queries.
-- Cloudinary cleanup is best effort, and external database/provider outages can still prevent processing. The regression suite uses isolated model/provider boundaries; live provider accuracy and an existing production database require a configured runtime smoke test.
+- Uploaded assets and rendered page images are stored on the persistent local filesystem (`/app/.data/uploads`) and served locally via `/api/local-image` and `/api/books/[id]/file`.
+- Storage cleanup removes book assets when a proofread is deleted.
 
 The existing `feature/chapter-proofreader` preparation and cached chapter context remain active. Page findings retain chapter keys and context versions while reconciliation preserves earlier findings and human decisions.
 

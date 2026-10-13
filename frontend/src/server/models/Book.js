@@ -24,7 +24,7 @@ const bookSchema = new mongoose.Schema(
     proofreadingInstructions: { type: String, default: "", maxlength: 2000 },
     status: {
       type: String,
-      enum: ["queued", "context_approval", "processing", "paused", "done", "error"],
+      enum: ["setup", "queued", "context_approval", "processing", "paused", "done", "error"],
       default: "queued",
     },
     progress: {
@@ -55,16 +55,13 @@ const bookSchema = new mongoose.Schema(
     },
     analysisFailureCount: { type:Number,default:0 },
     error: String,
-    // Cloudinary key of the source PDF — used to re-download the file for each
-    // page processing invocation (required for stateless/serverless deployment).
-    cloudinaryPdfKey: { type: String, default: "" },
+    // Local storage key for source PDF upload parts
+    pdfStorageKey: { type: String, default: "" },
+    cloudinaryPdfKey: { type: String, default: "" }, // legacy alias for backwards compatibility
     pdfParts: { type: Number, default: 1 },
   },
   { timestamps: true }
 );
 
-const cachedBook = mongoose.models.Book;
-if (cachedBook && !cachedBook.schema.path("progress.indexed")) {
-  cachedBook.schema.add({ "progress.indexed": { type: Number, default: 0 } });
-}
-export default cachedBook || mongoose.model("Book", bookSchema);
+delete mongoose.models.Book;
+export default mongoose.model("Book", bookSchema);

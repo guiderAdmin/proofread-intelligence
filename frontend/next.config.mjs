@@ -1,8 +1,25 @@
 import nextConstants from "next/constants.js";
 
+const rawBasePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+const normalizedBasePath = rawBasePath ? (rawBasePath.startsWith("/") ? rawBasePath : "/" + rawBasePath).replace(/\/+$/, "") : "";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
+  output: "standalone",
+  basePath: normalizedBasePath,
+  async redirects() {
+    if (normalizedBasePath) {
+      return [
+        {
+          source: "/",
+          destination: normalizedBasePath,
+          basePath: false,
+          permanent: false,
+        },
+      ];
+    }
+    return [];
+  },
   // Development and production must never overwrite each other's webpack
   // manifests while a local dev server is running.
   distDir: '.next',
@@ -18,7 +35,15 @@ const nextConfig = {
     // Native / worker-thread packages must stay in node_modules. If webpack
     // bundles tesseract.js, its worker path (__dirname/worker-script/node)
     // points to a file that doesn't exist and OCR silently fails.
-    serverComponentsExternalPackages: ["@napi-rs/canvas", "pdfjs-dist", "tesseract.js", "tesseract.js-core"],
+    serverComponentsExternalPackages: [
+      "@google/genai",
+      "@napi-rs/canvas",
+      "mongoose",
+      "pdf-lib",
+      "pdfjs-dist",
+      "tesseract.js",
+      "tesseract.js-core",
+    ],
     // Vercel's file tracer can't see files opened via runtime-built paths
     // (pdf.js fonts/cmaps via process.cwd(), tesseract's Worker script and
     // WASM). Without these, they are missing from the serverless bundle.
@@ -34,8 +59,10 @@ const nextConfig = {
   },
 };
 
-export default (phase) => ({
+const getConfig = (phase) => ({
   ...nextConfig,
   distDir: process.env.PROOFDESK_BUILD_DIR ||
     (phase === nextConstants.PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'),
 });
+
+export default getConfig;

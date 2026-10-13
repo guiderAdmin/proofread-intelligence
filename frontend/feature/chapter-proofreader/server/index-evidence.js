@@ -10,10 +10,10 @@ export function structureFromEvidence(base, pages, pageCount) {
   for(const page of orderedPages) {
     const text=String(page.structuredText||page.textExtract||"");
     for(const line of text.split(/\n/)) {
-      const match=line.replace(/^[|¦\s]+/, "").match(/^(Unit|Chapter|Ch\.?)[ \t-]*(\d+)\s*[:.\-–—]\s*([^.!?]{2,80})$/i);
+      const match=line.replace(/^[|¦\s]+/, "").match(/^(Unit|Chapter|Ch\.?|Part)[ \t-]*(\d+)(?:\s*[:.\-–—]\s*([^.!?]{2,80}))?$/i);
       if(!match)continue;
-      if(page.textLayout?.length && !page.textLayout.some(w=>w.ymin<330 && /^(?:unit|chapter|ch)/i.test(w.str)))continue;
-      const number=Number(match[2]),name=match[3].trim();
+      if(page.textLayout?.length && !page.textLayout.some(w=>/^(?:unit|chapter|ch|part)/i.test(w.str)))continue;
+      const number=Number(match[2]),name=(match[3]||`Chapter ${number}`).trim();
       const unit=/^unit$/i.test(match[1]) ? `Unit ${number}: ${name}`:"";
       if(unit)units.add(unit);
       if(isContents(page)) continue;
@@ -60,8 +60,16 @@ export function structureFromEvidence(base, pages, pageCount) {
     for(const words of rows.values()) {
       words.sort((a,b)=>a.xmin-b.xmin);
       const text=words.map(w=>w.str).join(" ").replace(/^[|¦\s]+/, "").trim();
-      const entry=toc.find(t=>t.source==="printed_toc" && t.title.toLowerCase()===text.toLowerCase());
-      if(!entry || Math.min(...words.map(w=>w.ymin))>330 ||
+      let entry=toc.find(t=>t.source==="printed_toc" && (t.title.toLowerCase()===text.toLowerCase() || (t.title.length>4 && text.toLowerCase().includes(t.title.toLowerCase()))));
+      
+      const isExplicitHeading = /^(Chapter|Unit|Part|Section)\b/i.test(text);
+      const isLargeTitle = text.length > 2 && text.length < 60 && Math.min(...words.map(w=>w.ymax-w.ymin)) >= median * 1.4;
+
+      if (!entry && (isExplicitHeading || isLargeTitle)) {
+        entry = { number: parseInt(text.match(/\d+/)?.[0] || candidates.length + 1), title: text };
+      }
+
+      if(!entry || Math.min(...words.map(w=>w.ymin))>500 ||
         Math.min(...words.map(w=>w.ymax-w.ymin))<median*1.4 ||
         words.some(w=>w.source==="ocr_text" && w.confidence<.8))continue;
       if(candidates.some(c=>c.name.toLowerCase()===text.toLowerCase() && c.source==="toc_opener"))continue;
@@ -82,10 +90,6 @@ export function structureFromEvidence(base, pages, pageCount) {
 }
 
 export function localChapterContext(chapter,pages,pageNumber,maxChars=7000) {
-  const indexed=pages.filter(p=>p.pageNumber>=chapter.startPage && p.pageNumber<=chapter.endPage && (p.evidenceIndexed || String(p.textExtract||"").length>=180));
   const total=chapter.endPage-chapter.startPage+1;
-  const share=Math.max(100,Math.floor((maxChars-400)/Math.max(1,indexed.length)));
-  const selected=[...indexed].sort((a,b)=>Math.abs(a.pageNumber-pageNumber)-Math.abs(b.pageNumber-pageNumber));
-  return `Chapter: ${chapter.name}; observed PDF pages ${chapter.startPage}-${chapter.endPage}; boundary confidence ${chapter.confidence}.\nExtracted evidence covers ${indexed.length}/${total} chapter pages. ${indexed.length<total?"PARTIAL CONTEXT: do not claim every chapter page was examined.":"Every chapter page has extracted evidence; the following bounded excerpts are source facts, not a complete semantic summary."}\n`+
-    selected.map(p=>`[PDF page ${p.pageNumber}] ${String(p.structuredText||p.textExtract||"").slice(0,share)}`).join("\n").slice(0,maxChars-400);
+  return `Chapter: ${chapter.name}; observed PDF pages ${chapter.startPage}-${chapter.endPage}; boundary confidence ${chapter.confidence}.\nThis chapter consists of ${total} pages. Detailed visual verification should be applied page by page.`;
 }

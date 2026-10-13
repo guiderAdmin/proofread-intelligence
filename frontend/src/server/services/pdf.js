@@ -10,9 +10,36 @@ import { clampBox, contentText, layoutTranscript, findTextMatches, textContentWo
 
 
 import path from "path";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.js";
 import { WorkerMessageHandler } from "pdfjs-dist/legacy/build/pdf.worker.js";
+
+// Patch napi-rs/canvas to strip null bytes which cause C++ panics (Convert String to CString failed)
+try {
+  const dummyCtx = createCanvas(1, 1).getContext("2d");
+  const ctxProto = Object.getPrototypeOf(dummyCtx);
+  if (ctxProto?.fillText) {
+    const originalFillText = ctxProto.fillText;
+    ctxProto.fillText = function (text, x, y, maxWidth) {
+      if (typeof text === 'string') text = text.replace(/\0/g, "");
+      return maxWidth !== undefined ? originalFillText.call(this, text, x, y, maxWidth) : originalFillText.call(this, text, x, y);
+    };
+  }
+  if (ctxProto?.strokeText) {
+    const originalStrokeText = ctxProto.strokeText;
+    ctxProto.strokeText = function (text, x, y, maxWidth) {
+      if (typeof text === 'string') text = text.replace(/\0/g, "");
+      return maxWidth !== undefined ? originalStrokeText.call(this, text, x, y, maxWidth) : originalStrokeText.call(this, text, x, y);
+    };
+  }
+  if (ctxProto?.measureText) {
+    const originalMeasureText = ctxProto.measureText;
+    ctxProto.measureText = function (text) {
+      if (typeof text === 'string') text = text.replace(/\0/g, "");
+      return originalMeasureText.call(this, text);
+    };
+  }
+} catch {}
 
 // PDF.js otherwise tries to dynamically import a worker beside a bundled
 // Next.js chunk, which does not exist in standalone output. Registering the
@@ -103,19 +130,29 @@ export async function getPageCount(filePath) {
 
 const metricsContext = createCanvas(1, 1).getContext("2d");
 const measureText = (value, style) => {
-  metricsContext.font = `100px ${style.fontFamily || "sans-serif"}`;
-  return metricsContext.measureText(value).width;
+  const safeFont = (style?.fontFamily || "sans-serif").replace(/\0/g, "");
+  const safeValue = String(value || "").replace(/\0/g, "");
+  metricsContext.font = `100px ${safeFont}`;
+  return metricsContext.measureText(safeValue).width;
 };
 
 export async function extractPageText(doc, pageNumber) {
   const page = await doc.getPage(pageNumber);
-  return contentText(await page.getTextContent());
+  try {
+    return contentText(await page.getTextContent());
+  } finally {
+    page.cleanup();
+  }
 }
 
 export async function extractPageLayout(doc, pageNumber) {
   const page = await doc.getPage(pageNumber);
-  const content = await page.getTextContent();
-  return textContentWords(content, page.getViewport({ scale: 1 }), measureText).map(toLayoutItem);
+  try {
+    const content = await page.getTextContent();
+    return textContentWords(content, page.getViewport({ scale: 1 }), measureText).map(toLayoutItem);
+  } finally {
+    page.cleanup();
+  }
 }
 
 function toLayoutItem(word) {
@@ -132,29 +169,33 @@ function layoutWords(items) {
 
 export async function renderPageJpeg(doc, pageNumber, outPath, scale = 1.15, options = {}) {
   const page = await doc.getPage(pageNumber);
-  const base = page.getViewport({ scale: 1 });
-  const configuredSide = Number(options.maxSide ?? process.env.MAX_PAGE_PX);
-  const maxSide = Number.isFinite(configuredSide) && configuredSide > 0 ? Math.min(3200, Math.max(320, configuredSide)) : 1000;
-  const fit = maxSide / Math.max(base.width, base.height, 1);
-  const safeScale = Number.isFinite(scale) && scale > 0 ? Math.min(4, scale) : 1.15;
-  const viewport = page.getViewport({ scale: Math.min(safeScale, fit) });
-  const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  try {
+    const base = page.getViewport({ scale: 1 });
+    const configuredSide = Number(options.maxSide ?? process.env.MAX_PAGE_PX);
+    const maxSide = Number.isFinite(configuredSide) && configuredSide > 0 ? Math.min(3200, Math.max(320, configuredSide)) : 1000;
+    const fit = maxSide / Math.max(base.width, base.height, 1);
+    const safeScale = Number.isFinite(scale) && scale > 0 ? Math.min(4, scale) : 1.15;
+    const viewport = page.getViewport({ scale: Math.min(safeScale, fit) });
+    const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  await page.render({
-    canvasContext: ctx,
-    viewport,
-    canvasFactory,
-  }).promise;
+    await page.render({
+      canvasContext: ctx,
+      viewport,
+      canvasFactory,
+    }).promise;
 
-  const configuredQuality = Number(options.quality ?? process.env.JPEG_QUALITY);
-  const quality = Number.isFinite(configuredQuality) && configuredQuality > 0 ? Math.min(100, configuredQuality) : 62;
-  const jpeg = await canvas.encode("jpeg", quality);
-  await fs.mkdir(path.dirname(outPath), { recursive: true });
-  await fs.writeFile(outPath, jpeg);
-  return { width: canvas.width, height: canvas.height, bytes: jpeg.length };
+    const configuredQuality = Number(options.quality ?? process.env.JPEG_QUALITY);
+    const quality = Number.isFinite(configuredQuality) && configuredQuality > 0 ? Math.min(100, configuredQuality) : 62;
+    const jpeg = await canvas.encode("jpeg", quality);
+    await fs.mkdir(path.dirname(outPath), { recursive: true });
+    await fs.writeFile(outPath, jpeg);
+    return { width: canvas.width, height: canvas.height, bytes: jpeg.length };
+  } finally {
+    page.cleanup();
+  }
 }
 
 export async function extractSinglePagePdf(filePath, pageNumber) {
@@ -219,11 +260,31 @@ export function snapIssuesToLayout(issues, layoutItems) {
     const allowNumeric = signedNumber || issue.source === "linter" && Number.isFinite(issue.textStart);
     const literalOnly = signedNumber || requiresLiteralMatch(issue.quote, issue.suggestion);
     const caseMatches = findTextMatches(words, issue.quote, { caseSensitive: true, allowNumeric, literalOnly });
-    const allMatches = caseMatches.length || literalOnly ? caseMatches : findTextMatches(words, issue.quote, { allowNumeric });
+    const allMatches = caseMatches.length || literalOnly ? caseMatches : findTextMatches(words, issue.quote, { allowNumeric, allowFuzzy: true });
     const literalMatches = allMatches.filter((match) => match.literalExact);
     const matches = literalMatches.length ? literalMatches : allMatches;
     if (!matches.length) {
-      if (!["pdf_text", "ocr_text"].includes(issue.boxSource)) issue.boxSource = "unverified";
+      if (issue.box && [issue.box.xmin, issue.box.ymin, issue.box.xmax, issue.box.ymax].every(Number.isFinite) && issue.box.xmax > issue.box.xmin && issue.box.ymax > issue.box.ymin) {
+        const intersectingWords = words.filter(w => 
+          w.x < issue.box.xmax + 25 && w.x + w.width > issue.box.xmin - 25 &&
+          w.y < issue.box.ymax + 15 && w.y + w.height > issue.box.ymin - 15
+        );
+        if (intersectingWords.length > 0) {
+          const xmin = Math.min(...intersectingWords.map(w => w.x));
+          const ymin = Math.min(...intersectingWords.map(w => w.y));
+          const xmax = Math.max(...intersectingWords.map(w => w.x + w.width));
+          const ymax = Math.max(...intersectingWords.map(w => w.y + w.height));
+          const snapped = clampBox({ xmin, ymin, xmax, ymax });
+          if (snapped) {
+            issue.box = snapped;
+            issue.boxSource = "pdf_text";
+            continue;
+          }
+        }
+        issue.boxSource = "ai";
+      } else if (!["pdf_text", "ocr_text"].includes(issue.boxSource)) {
+        issue.boxSource = "unverified";
+      }
       continue;
     }
     let best;
@@ -358,12 +419,16 @@ export function hasSubstantialNativeEvidence(text, items = []) {
 /** Native text is preferred; scanned pages use a lossless OCR render. */
 export async function extractPageEvidence(doc, pageNumber, options = {}) {
   const page = await doc.getPage(pageNumber);
-  const content = await page.getTextContent();
-  const text = contentText(content);
-  const layoutItems = textContentWords(content, page.getViewport({ scale: 1 }), measureText).map(toLayoutItem);
-  if (hasSubstantialNativeEvidence(text, layoutItems)) return { text, structuredText: layoutTranscript(layoutItems), layoutItems, source: "pdf_text", warning: "" };
-  const ocr = await extractOcrEvidence(doc, pageNumber, options);
-  return ocr.layoutItems.length ? { ...ocr, source: "ocr_text" } : { text, layoutItems, source: "pdf_text", warning: ocr.warning };
+  try {
+    const content = await page.getTextContent();
+    const text = contentText(content);
+    const layoutItems = textContentWords(content, page.getViewport({ scale: 1 }), measureText).map(toLayoutItem);
+    if (hasSubstantialNativeEvidence(text, layoutItems)) return { text, structuredText: layoutTranscript(layoutItems), layoutItems, source: "pdf_text", warning: "" };
+    const ocr = await extractOcrEvidence(doc, pageNumber, options);
+    return ocr.layoutItems.length ? { ...ocr, source: "ocr_text" } : { text, layoutItems, source: "pdf_text", warning: ocr.warning };
+  } finally {
+    page.cleanup();
+  }
 }
 
 /** Supplement diagram/raster text only when a textual finding lacks a match. */

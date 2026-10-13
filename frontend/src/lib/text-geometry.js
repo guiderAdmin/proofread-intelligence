@@ -1,13 +1,14 @@
 /** Shared PDF/OCR word geometry. All boxes use a top-left origin. */
 export function tokenizeForLocation(value, caseSensitive = false) {
   let text = String(value || "").normalize("NFKC")
+    .replace(/\0/g, "ti")
     .replace(/([\p{L}])([\p{N}])/gu, "$1 $2")
     .replace(/([\p{N}])([\p{L}])/gu, "$1 $2");
   if (!caseSensitive) text = text.toLowerCase();
   return text.match(/[\p{L}\p{N}]+/gu) || [];
 }
 
-const literalText = (value) => String(value || "").replace(/\s+/g, " ").trim();
+const literalText = (value) => String(value || "").replace(/\0/g, "ti").replace(/\s+/g, " ").trim();
 
 /** Case and punctuation edits need the actual erroneous printed characters. */
 export function requiresLiteralMatch(quote, suggestion) {
@@ -25,7 +26,7 @@ export function clampBox(box, limit = 1000) {
 }
 
 export function contentText(content) {
-  return content.items.map((item) => "str" in item ? item.str : "").join(" ").replace(/\s+/g, " ").trim();
+  return content.items.map((item) => "str" in item ? String(item.str).replace(/\0/g, "ti") : "").join(" ").replace(/\s+/g, " ").trim();
 }
 
 /** Transform every corner, including a rotated page or a rotated text run. */
@@ -34,7 +35,7 @@ export function textContentWords(content, viewport, measureText) {
   let textOffset = 0;
   for (const item of content.items) {
     if (!("str" in item)) continue;
-    const text = String(item.str).replace(/\s+/g, " ").trim();
+    const text = String(item.str).replace(/\0/g, "ti").replace(/\s+/g, " ").trim();
     if (!text) continue;
     const itemOffset = textOffset;
     textOffset += text.length + 1;

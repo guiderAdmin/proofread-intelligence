@@ -11,7 +11,7 @@ interface AnalysisStageProps {
   fileName?: string;
   fileSize?: string;
   selectedScanTypes?: string[];
-  status?: "queued" | "context_approval" | "processing" | "paused" | "done" | "error";
+  status?: "idle" | "setup" | "queued" | "context_approval" | "processing" | "paused" | "done" | "error";
   uploadPhase?: { active: boolean; percent: number };
   onPauseToggle: () => void;
   onCancel: () => void;
@@ -45,8 +45,9 @@ export function AnalysisStage({
 }: AnalysisStageProps) {
   const [eta, setEta] = useState<number>(30);
   const isPaused = status === "paused";
-  const isComplete = status === "done";
   const hasFailed = status === "error";
+  // Consider it complete if the status is "done" OR all pages have been fully processed.
+  const isComplete = status === "done" || (totalPages > 0 && completedPages >= totalPages && !hasFailed);
 
   useEffect(() => {
     if (progress === 0 || totalPages === 0) {
@@ -113,12 +114,6 @@ export function AnalysisStage({
   return (
     <div className="flex-grow flex flex-col justify-start w-full space-y-4 relative z-10 font-sans min-h-0 overflow-y-auto custom-scrollbar pr-1">
 
-      {!uploadPhase.active && totalPages > 0 && indexedPages < totalPages && completedPages === 0 && (
-        <div className="shrink-0 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
-          Preparing chapter evidence: {indexedPages} / {totalPages} pages.
-          <p className="mt-1 text-xs">Page text is prepared before the single AI review so it can use the full chapter context.</p>
-        </div>
-      )}
 
 
       
@@ -171,7 +166,7 @@ export function AnalysisStage({
             </div>
             <h2 className="text-2xl font-black text-slate-900 tracking-tight mb-2">Context Ready for Approval</h2>
             <p className="text-sm font-medium text-slate-500 max-w-md mb-8 leading-relaxed">
-              The AI has extracted and compiled the deep chapter memories for your document. Please review and approve the context so the final proofreading analysis can begin.
+              Review and edit chapter memories or custom context instructions before the final proofreading analysis begins.
             </p>
             <button
               onClick={onReviewContext}
@@ -284,6 +279,20 @@ export function AnalysisStage({
           {/* Circular SVG Gauge Display */}
           <div className="bg-white border border-slate-200/80 p-6 rounded-2xl flex flex-col items-center justify-center relative overflow-hidden flex-1 shadow-[0_4px_24px_rgba(0,0,0,0.03)]">
             <div className="relative w-40 h-40 mb-3">
+              {/* Premium Indeterminate Spinner (Only visible at 0%) */}
+              {progress === 0 && (
+                <div className="absolute inset-0 w-full h-full animate-spin">
+                  <svg className="w-full h-full transform -rotate-90">
+                    <circle 
+                      cx="80" cy="80" r={radius} fill="transparent" 
+                      stroke="url(#gaugeGradient)" strokeWidth="10" strokeLinecap="round" 
+                      strokeDasharray={`${circ * 0.8} ${circ * 0.2}`} 
+                    />
+                  </svg>
+                </div>
+              )}
+              
+              {/* Standard Progress Gauge */}
               <svg className="w-full h-full transform -rotate-90">
                 <defs>
                   <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -294,13 +303,18 @@ export function AnalysisStage({
                 <circle cx="80" cy="80" r={radius} fill="transparent" stroke="#f1f5f9" strokeWidth="10" />
                 <circle
                   cx="80" cy="80" r={radius} fill="transparent" stroke="url(#gaugeGradient)" strokeWidth="10" strokeLinecap="round"
-                  strokeDasharray={circ} strokeDashoffset={strokeDashoffset}
-                  className="transition-all duration-500 ease-out"
+                  strokeDasharray={progress >= 100 ? "none" : circ} 
+                  strokeDashoffset={progress >= 100 ? 0 : strokeDashoffset}
+                  className={`transition-all duration-500 ease-out ${progress === 0 ? "opacity-0" : "opacity-100"}`}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-black text-slate-900 font-mono tracking-tight">{progress}%</span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mt-0.5">Parsed</span>
+                <span className={`text-3xl font-black ${isComplete ? "text-emerald-600" : "text-slate-900"} font-mono tracking-tight ${progress === 0 ? "animate-pulse" : ""}`}>
+                  {progress}%
+                </span>
+                <span className={`text-[9px] font-bold uppercase tracking-widest mt-0.5 text-center ${isComplete ? "text-emerald-500" : "text-slate-400"}`}>
+                  {progress === 0 ? "Extracting" : isComplete ? "Completed" : "Parsed"}
+                </span>
               </div>
             </div>
 

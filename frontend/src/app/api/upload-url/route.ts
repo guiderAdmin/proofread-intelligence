@@ -35,8 +35,12 @@ export async function POST(request: Request) {
     }
     const timestamp = Math.round(new Date().getTime() / 1000);
     
+    const reqUrl = new URL(request.url);
+    const uploadPath = reqUrl.pathname.replace(/\/upload-url\/?$/, "/upload-local");
+    const uploadUrl = uploadPath.startsWith("/") ? uploadPath : `/${uploadPath}`;
+
     return NextResponse.json({ 
-      uploadUrl: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/upload-local`,
+      uploadUrl,
       signature: "local", 
       timestamp,
       apiKey: "local",

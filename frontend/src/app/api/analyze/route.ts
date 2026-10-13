@@ -39,14 +39,15 @@ export async function POST(request: NextRequest) {
       classLevel: String(body.classLevel || "").trim().slice(0, 80),
       subject: String(body.subject || "").trim().slice(0, 100),
       filePath: "pending",
-      cloudinaryPdfKey: objectKey, // saved now so page workers can re-download
+      pdfStorageKey: objectKey,
+      cloudinaryPdfKey: objectKey, // legacy alias
       pdfParts: totalParts,
       language: LANGUAGES.has(languageInput) ? languageInput : "auto",
       bookType: BOOK_TYPES.has(bookTypeInput) ? bookTypeInput : "textbook",
       model: resolveModel(body.model || process.env.GEMINI_MODEL || DEFAULT_MODEL),
       thinkingLevel: String(body.thinkingLevel || process.env.GEMINI_THINKING_LEVEL || "low"),
       proofreadingInstructions: instructionBrief.text,
-      status: "queued",
+      status: body.setupMode ? "setup" : "queued",
     });
 
     // Download to local storage under the book's session directory
@@ -56,10 +57,14 @@ export async function POST(request: NextRequest) {
     book.pageCount = await getPageCount(destination);
     if (!book.pageCount) throw new HttpError(400, "The PDF contains no readable pages");
     await book.save();
-    await enqueueBook(book);
-    // NOTE: We deliberately do NOT delete from Cloudinary here.
-    // The PDF must remain available so page-processing workers can re-download
-    // it on each serverless invocation. It will be deleted when the book is removed.
+    if (!body.setupMode) {
+      await enqueueBook(book);
+    }
+    // On persistent/local server deployments, the PDF is permanently assembled at destination.
+    // Clean up the staging upload chunks from proofreader_assets immediately to prevent 2x disk usage.
+    if (!process.env.VERCEL) {
+      await deleteUploadObject(objectKey, totalParts).catch(() => {});
+    }
     return NextResponse.json({ jobId: String(book._id), book: serializeBook(book) }, { status: 201 });
   } catch (error: any) {
     if (book?._id) {

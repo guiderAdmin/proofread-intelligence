@@ -17,7 +17,7 @@ An advanced, AI-powered document proofreading platform built with Next.js, Tailw
 - **Database**: MongoDB (Mongoose)
 - **AI Processing**: Google Gemini API
 - **PDF Rendering**: React-PDF / pdf.js
-- **Storage**: Cloudinary (saved source PDFs and rendered page images)
+- **Storage**: Persistent Local Storage (saved source PDFs and rendered page images)
 
 ## Getting Started
 
@@ -27,16 +27,13 @@ Run commands from `frontend/` and create `.env.local` there, using `.env.example
 
 ```env
 # Database
-MONGODB_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/<dbname>
+MONGODB_URI=mongodb://127.0.0.1:27017/proofdesk
 
 # AI API Keys
 GEMINI_API_KEY=your_gemini_api_key
 
-# Cloud Storage
-CLOUDINARY_URL=cloudinary://<key>:<secret>@<cloud_name>
-CLOUDINARY_API_KEY=your_cloudinary_api_key
-CLOUDINARY_API_SECRET=your_cloudinary_api_secret
-CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
+# Local Persistent Storage
+PROOFDESK_STORAGE_DIR=.data/uploads
 
 # App Authentication (Basic Auth for early access)
 PROOFDESK_BASIC_PASSWORD=your_secure_password

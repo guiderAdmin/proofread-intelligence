@@ -23,7 +23,7 @@ export function compileProjectInstructions(raw) {
   let ignored = 0;
   for (const part of parts) {
     const key = normalized(part);
-    if (!key || seen.has(key) || BUILT_IN_PATTERNS.some((pattern) => pattern.test(part))) {
+    if (!key || seen.has(key)) {
       ignored += 1;
       continue;
     }

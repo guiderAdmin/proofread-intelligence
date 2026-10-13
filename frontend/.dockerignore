@@ -1,0 +1,14 @@
+node_modules
+.next
+.next-dev
+.next-reliability-check
+.data
+.env*.local
+.env
+.git
+.gitignore
+.DS_Store
+*.log
+npm-debug.log*
+tests
+docs

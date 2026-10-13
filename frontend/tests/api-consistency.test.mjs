@@ -4,6 +4,8 @@ import { lintAlphabetSteps } from "../src/server/services/alphabet-checks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import path from "node:path";
+import os from "node:os";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 import ts from "typescript";
@@ -127,66 +129,42 @@ test("a failed partial enqueue removes orphan page jobs and all multipart source
   assert.deepEqual(events, ["stop claims", "delete orphan pages", "delete 2 source parts", "delete book"]);
 });
 
-function pdfRouteDependencies(parts = 1) {
+function pdfRouteDependencies(targetFilePath) {
   return {
     "@/server/models/Book.js": { default: {
       findById: () => ({ lean: async () => ({
-        cloudinaryPdfKey: "proofreader_assets/pdf_test", pdfParts: parts, originalName: "reasoning हिन्दी.pdf",
+        _id: bookId,
+        pdfStorageKey: "proofreader_assets/pdf_test",
+        filePath: targetFilePath,
+        originalName: "reasoning हिन्दी.pdf",
       }) }),
+      updateOne: async () => {},
     } },
     "@/server/db.js": { connectDb: async () => {} },
     "@/server/validation.js": validation,
     "@/server/storage.js": {
       MAX_PDF_BYTES: 250 * 1024 * 1024, validatePdfParts: Number,
-      pdfObjectUrl: (_key, part) => `https://storage.example/part${part}`,
+      bookPdfPath: () => targetFilePath,
     },
   };
 }
 
-test("PDF responses concatenate streamed parts and keep Unicode filenames valid", async () => {
-  const calls = [];
-  const { GET } = await loadRoute("../src/app/api/books/[id]/file/route.ts", pdfRouteDependencies(2), {
-    fetch: async (url) => { calls.push(url); return new Response(calls.length === 1 ? "%PDF-first" : "second"); },
-  });
+test("PDF responses stream local PDF and keep Unicode filenames valid", async (t) => {
+  const tmpFile = path.join(os.tmpdir(), `test-${Date.now()}.pdf`);
+  await fs.writeFile(tmpFile, "%PDF-firstsecond");
+  t.after(() => fs.unlink(tmpFile).catch(() => {}));
+
+  const { GET } = await loadRoute("../src/app/api/books/[id]/file/route.ts", pdfRouteDependencies(tmpFile));
   const response = await GET(new Request("http://localhost/api/pdf"), { params: { id: bookId } });
   assert.equal(response.status, 200);
   assert.equal(await response.text(), "%PDF-firstsecond");
-  assert.deepEqual(calls, ["https://storage.example/part0", "https://storage.example/part1"]);
   assert.match(response.headers.get("content-disposition"), /filename\*=UTF-8/);
 });
 
-test("PDF cancellation stops the remote download instead of buffering the entire part", async () => {
-  let sourcePulls = 0;
-  let sourceCancelled = false;
-  let remoteSignal;
-  const { GET } = await loadRoute("../src/app/api/books/[id]/file/route.ts", pdfRouteDependencies(), {
-    fetch: async (_url, options) => {
-      remoteSignal = options.signal;
-      return new Response(new ReadableStream({
-        pull(controller) {
-          sourcePulls += 1;
-          controller.enqueue(new TextEncoder().encode(sourcePulls === 1 ? "%PDF-first" : "chunk"));
-          if (sourcePulls === 100) controller.close();
-        },
-        cancel() { sourceCancelled = true; },
-      }));
-    },
-  });
+test("missing local PDF file returns an API failure", async () => {
+  const { GET } = await loadRoute("../src/app/api/books/[id]/file/route.ts", pdfRouteDependencies("/tmp/nonexistent-file.pdf"));
   const response = await GET(new Request("http://localhost/api/pdf"), { params: { id: bookId } });
-  const reader = response.body.getReader();
-  await reader.read();
-  await reader.cancel();
-  assert.ok(sourcePulls < 100);
-  assert.equal(sourceCancelled, true);
-  assert.equal(remoteSignal.aborted, true);
-});
-
-test("missing first PDF part returns an API failure before committing HTTP 200", async () => {
-  const { GET } = await loadRoute("../src/app/api/books/[id]/file/route.ts", pdfRouteDependencies(), {
-    fetch: async () => new Response("Missing", { status: 404 }),
-  });
-  const response = await GET(new Request("http://localhost/api/pdf"), { params: { id: bookId } });
-  assert.equal(response.status, 502);
+  assert.equal(response.status, 404);
 });
 
 
