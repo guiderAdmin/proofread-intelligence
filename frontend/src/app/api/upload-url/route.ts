@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { assertSameOrigin, apiError, HttpError, readJsonBody } from "@/server/http.js";
-import { safePdfName, MAX_PDF_BYTES, MAX_PDF_PARTS } from "@/server/storage.js";
+import { safePdfName, MAX_PDF_BYTES, MAX_PDF_PARTS, assertStorageQuotaAvailable } from "@/server/storage.js";
 
 export const runtime = "nodejs";
 
@@ -20,6 +20,9 @@ export async function POST(request: Request) {
     }
     if (fileSize > MAX_PDF_BYTES) {
       throw new HttpError(413, "PDF exceeds the 250 MB limit");
+    }
+    if (partIndex === undefined || partIndex === 0) {
+      await assertStorageQuotaAvailable(fileSize);
     }
     if (baseId !== undefined && (typeof baseId !== "string" || !/^[A-Za-z\d_-]{1,80}$/.test(baseId))) {
       throw new HttpError(400, "Invalid upload identity");

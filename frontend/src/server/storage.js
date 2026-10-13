@@ -222,3 +222,62 @@ export async function cleanStagedUploads(maxAgeMs = 2 * 60 * 60 * 1000) {
     }
   } catch {}
 }
+
+let cachedUsageBytes = 0;
+let lastUsageCheck = 0;
+
+export async function getDirectorySize(dirPath) {
+  let total = 0;
+  try {
+    const entries = await fsp.readdir(dirPath, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(dirPath, entry.name);
+      if (entry.isDirectory()) {
+        total += await getDirectorySize(fullPath);
+      } else if (entry.isFile()) {
+        const stat = await fsp.stat(fullPath).catch(() => null);
+        if (stat) total += stat.size;
+      }
+    }
+  } catch {}
+  return total;
+}
+
+/**
+ * Returns current storage usage and bounded quota (default: 40 GB, bounded between 10 GB and 200 GB).
+ */
+export async function getStorageQuotaInfo() {
+  const maxGb = Math.max(10, Math.min(200, Number(process.env.MAX_STORAGE_GB || 40)));
+  const maxBytes = maxGb * 1024 * 1024 * 1024;
+  const now = Date.now();
+  if (now - lastUsageCheck > 30000) {
+    cachedUsageBytes = await getDirectorySize(storageRoot());
+    lastUsageCheck = now;
+  }
+  const usedGb = (cachedUsageBytes / (1024 * 1024 * 1024)).toFixed(2);
+  const percentUsed = Math.min(100, Math.round((cachedUsageBytes / maxBytes) * 100));
+  return {
+    maxGb,
+    maxBytes,
+    usedBytes: cachedUsageBytes,
+    usedGb: Number(usedGb),
+    percentUsed,
+    isFull: cachedUsageBytes >= maxBytes,
+    isWarning: percentUsed >= 85,
+  };
+}
+
+/**
+ * Ensures sufficient bounded storage is available before accepting new files.
+ */
+export async function assertStorageQuotaAvailable(incomingBytes = 0) {
+  const quota = await getStorageQuotaInfo();
+  if (quota.usedBytes + incomingBytes >= quota.maxBytes) {
+    throw new HttpError(
+      507,
+      `Storage limit reached (${quota.usedGb} GB / ${quota.maxGb} GB). Out of storage space: please delete older completed documents from the dashboard before uploading new files.`
+    );
+  }
+  return quota;
+}
+

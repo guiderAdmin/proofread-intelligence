@@ -3,6 +3,7 @@ import { connectDb, mongoReady } from "@/server/db.js";
 import { apiError } from "@/server/http.js";
 import { currentProvider, hasAnyKey, resolveModel } from "@/server/services/gemini.js";
 import { getQueueState, recoverStalePages } from "@/server/services/queue.js";
+import { getStorageQuotaInfo } from "@/server/storage.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export async function GET() {
       provider: currentProvider(),
       model: resolveModel(),
       queue: getQueueState(),
+      storage: await getStorageQuotaInfo(),
     });
   } catch (error) {
     return apiError(error, "ProofDesk backend is not ready");

@@ -11,6 +11,16 @@ services:
     ports:
       # Bound to localhost so host tools (e.g. Compass) can access it securely if needed
       - "127.0.0.1:27017:27017"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.75'
+          memory: 1024M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "mongosh --eval 'db.adminCommand(\"ping\")' || exit 1"]
       interval: 10s
@@ -43,9 +53,20 @@ services:
       - NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH:-/proofreader}
       - MONGODB_URI=${MONGODB_URI:-mongodb://mongo:27017/proofdesk}
       - PROOFDESK_STORAGE_DIR=/app/.data/uploads
+      - MAX_STORAGE_GB=${MAX_STORAGE_GB:-40}
     volumes:
       # Persistent local storage for uploads and rendered page images
       - app_data:/app/.data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.25'
+          memory: 1536M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     depends_on:
       mongo:
         condition: service_healthy
@@ -76,9 +97,20 @@ services:
       - NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH:-/proofreader}
       - MONGODB_URI=${MONGODB_URI:-mongodb://mongo:27017/proofdesk}
       - PROOFDESK_STORAGE_DIR=/app/.data/uploads
+      - MAX_STORAGE_GB=${MAX_STORAGE_GB:-40}
     volumes:
       # Shared persistent storage with the web container
       - app_data:/app/.data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.75'
+          memory: 2560M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     depends_on:
       mongo:
         condition: service_healthy
