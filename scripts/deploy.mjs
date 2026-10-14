@@ -163,8 +163,8 @@ async function main() {
   if (fs.existsSync("certs/cert.pem") && fs.existsSync("certs/key.pem")) {
     console.log("Found local SSL certificates in ./certs.");
     console.log(`Syncing certificates to ${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs...`);
-    spawnSync("ssh", ["-t", `${CONFIG.user}@${CONFIG.host}`, `mkdir -p "${CONFIG.remotePath}/certs"`], { stdio: "inherit" });
-    spawnSync("scp", ["certs/cert.pem", "certs/key.pem", `${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs/`], { stdio: "inherit" });
+    spawnSync("ssh", [`${CONFIG.user}@${CONFIG.host}`, `mkdir -p "${CONFIG.remotePath}/certs"`], { stdio: "inherit" });
+    spawnSync("scp", ["-q", "certs/cert.pem", "certs/key.pem", `${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs/`], { stdio: "inherit" });
     logSuccess("SSL certificates synchronized to remote server.");
   } else {
     logWarning("No SSL certificates found in ./certs. Run 'mkcert' to generate them.");
@@ -173,27 +173,10 @@ async function main() {
   // Step 3: Deploy to remote server via SSH
   logStep(3, `Deploying to Otto Server (${CONFIG.host})`);
 
-  // Check if SSH keys are configured
-  const sshCheck = runLocal(`ssh -o BatchMode=yes -o ConnectTimeout=3 ${CONFIG.user}@${CONFIG.host} "echo OK"`, { ignoreError: true });
-  if (!sshCheck) {
-    console.log("\x1b[33m💡 Notice: Passwordless SSH key is not yet set up.\x1b[0m");
-    console.log("\x1b[33m   If prompted, please enter Otto's SSH password below.\x1b[0m");
-    console.log("\x1b[33m   (Run 'npm run deploy:setup-ssh' once to skip entering passwords in the future)\x1b[0m\n");
-  }
-
   const buildFlag = fastRestart ? "" : "--build";
-  const remoteScript = [
-    "set -e",
-    `cd "${CONFIG.remotePath}"`,
-    'echo "📥 Pulling latest code from GitHub..."',
-    "git pull origin main || git pull",
-    `echo "🔨 Rebuilding & launching Docker containers (including Nginx SSL proxy)..."`,
-    `sudo docker compose up -d ${buildFlag}`,
-    'echo "📊 Checking container health..."',
-    "sudo docker compose ps",
-  ].join(" && ");
+  const remoteCommand = `cd "${CONFIG.remotePath}" && git pull origin main && sudo docker compose up -d ${buildFlag} && sudo docker compose ps`;
 
-  const sshProcess = spawnSync("ssh", ["-t", `${CONFIG.user}@${CONFIG.host}`, remoteScript], {
+  const sshProcess = spawnSync("ssh", ["-t", `${CONFIG.user}@${CONFIG.host}`, remoteCommand], {
     stdio: "inherit",
   });
 
