@@ -40,9 +40,8 @@ services:
     container_name: proofdesk-web
     restart: unless-stopped
     ports:
-      # Host port default: 80 (access directly as http://<server-ip>/proofreader)
-      # If port 80 is occupied, set PORT=3000 in .env for http://<server-ip>:3000/proofreader
-      - "${PORT:-80}:3000"
+      # Retain port 3000 for direct debugging if needed
+      - "3000:3000"
     env_file:
       - path: .env
         required: false
@@ -114,6 +113,33 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      web:
+        condition: service_started
+    networks:
+      - proofdesk-network
+
+  # Nginx Reverse Proxy with SSL Termination (HTTPS)
+  proxy:
+    image: nginx:alpine
+    container_name: proofdesk-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
+    depends_on:
       web:
         condition: service_started
     networks:

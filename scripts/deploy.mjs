@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 import { execSync, spawnSync } from "node:child_process";
+import https from "node:https";
 import http from "node:http";
+import fs from "node:fs";
 
 const CONFIG = {
   host: process.env.DEPLOY_HOST || "192.168.1.100",
   user: process.env.DEPLOY_USER || "otto",
   remotePath: process.env.DEPLOY_PATH || "/data/guider-project",
-  healthUrl: process.env.HEALTH_URL || "http://192.168.1.100/proofreader/api/health",
-  appUrl: process.env.APP_URL || "http://192.168.1.100/proofreader",
+  healthUrl: process.env.HEALTH_URL || "https://192.168.1.100/proofreader/api/health",
+  appUrl: process.env.APP_URL || "https://192.168.1.100/proofreader",
 };
 
 const args = process.argv.slice(2);
@@ -63,26 +65,40 @@ function runLocal(command, options = {}) {
   }
 }
 
-async function verifyHealth(maxAttempts = 15, delayMs = 2500) {
+async function verifyHealth(url = CONFIG.healthUrl, maxAttempts = 15, delayMs = 2500) {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     process.stdout.write(`\r⏳ Checking server health (attempt ${attempt}/${maxAttempts})... `);
     try {
       const data = await new Promise((resolve, reject) => {
-        const req = http.get(CONFIG.healthUrl, { timeout: 3000 }, (res) => {
-          let body = "";
-          res.on("data", (chunk) => (body += chunk));
-          res.on("end", () => {
-            if (res.statusCode === 200) {
-              try {
-                resolve(JSON.parse(body));
-              } catch (e) {
-                reject(new Error("Invalid JSON"));
-              }
-            } else {
-              reject(new Error(`HTTP ${res.statusCode}`));
+        const client = url.startsWith("https") ? https : http;
+        const req = client.get(
+          url,
+          {
+            timeout: 3000,
+            rejectUnauthorized: false, // Allow self-signed or local CA during deployment check
+          },
+          (res) => {
+            // Handle redirects (e.g. 301 / 302 from http to https)
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+              const redirectUrl = new URL(res.headers.location, url).toString();
+              return resolve(verifyHealth(redirectUrl, 3, 1000));
             }
-          });
-        });
+
+            let body = "";
+            res.on("data", (chunk) => (body += chunk));
+            res.on("end", () => {
+              if (res.statusCode === 200) {
+                try {
+                  resolve(JSON.parse(body));
+                } catch {
+                  reject(new Error("Invalid JSON"));
+                }
+              } else {
+                reject(new Error(`HTTP ${res.statusCode}`));
+              }
+            });
+          }
+        );
         req.on("error", reject);
         req.on("timeout", () => {
           req.destroy();
@@ -142,8 +158,20 @@ async function main() {
     logWarning("Skipping Git push (--skip-push provided).");
   }
 
-  // Step 2: Deploy to remote server via SSH
-  logStep(2, `Deploying to Otto Server (${CONFIG.host})`);
+  // Step 2: Sync SSL Certificates if present
+  logStep(2, "Verifying SSL Certificates");
+  if (fs.existsSync("certs/cert.pem") && fs.existsSync("certs/key.pem")) {
+    console.log("Found local SSL certificates in ./certs.");
+    console.log(`Syncing certificates to ${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs...`);
+    spawnSync("ssh", ["-t", `${CONFIG.user}@${CONFIG.host}`, `mkdir -p "${CONFIG.remotePath}/certs"`], { stdio: "inherit" });
+    spawnSync("scp", ["certs/cert.pem", "certs/key.pem", `${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs/`], { stdio: "inherit" });
+    logSuccess("SSL certificates synchronized to remote server.");
+  } else {
+    logWarning("No SSL certificates found in ./certs. Run 'mkcert' to generate them.");
+  }
+
+  // Step 3: Deploy to remote server via SSH
+  logStep(3, `Deploying to Otto Server (${CONFIG.host})`);
 
   // Check if SSH keys are configured
   const sshCheck = runLocal(`ssh -o BatchMode=yes -o ConnectTimeout=3 ${CONFIG.user}@${CONFIG.host} "echo OK"`, { ignoreError: true });
@@ -159,7 +187,7 @@ async function main() {
     `cd "${CONFIG.remotePath}"`,
     'echo "📥 Pulling latest code from GitHub..."',
     "git pull origin main || git pull",
-    `echo "🔨 Rebuilding & launching Docker containers..."`,
+    `echo "🔨 Rebuilding & launching Docker containers (including Nginx SSL proxy)..."`,
     `sudo docker compose up -d ${buildFlag}`,
     'echo "📊 Checking container health..."',
     "sudo docker compose ps",
@@ -176,24 +204,24 @@ async function main() {
 
   logSuccess("Remote Docker containers updated and started.");
 
-  // Step 3: Health check verification
-  logStep(3, "Verifying Application Health Endpoint");
+  // Step 4: Health check verification
+  logStep(4, "Verifying Application Health Endpoint");
   const health = await verifyHealth();
 
   console.log("\x1b[1m\x1b[32m===================================================\x1b[0m");
   if (health && health.ok) {
-    console.log("\x1b[1m\x1b[32m   🎉 ProofDesk is LIVE & HEALTHY!                 \x1b[0m");
+    console.log("\x1b[1m\x1b[32m   🎉 ProofDesk is LIVE & SECURE via HTTPS!        \x1b[0m");
     console.log("\x1b[1m\x1b[32m===================================================\x1b[0m\n");
-    console.log(`🌐 \x1b[1mApplication URL:\x1b[0m    \x1b[34m${CONFIG.appUrl}\x1b[0m`);
-    console.log(`💾 \x1b[1mLocal Storage:\x1b[0m      ${health.storage?.usedGb || "1.33"} GB / ${health.storage?.maxGb || "40"} GB (${health.storage?.percentUsed || 3}% used)`);
-    console.log(`🤖 \x1b[1mAI Model:\x1b[0m           ${health.model || "gemini-3.6-flash"} (${health.provider || "gemini"})`);
-    console.log(`🗄️ \x1b[1mMongoDB Status:\x1b[0m     ${health.mongo ? "\x1b[32mConnected\x1b[0m" : "\x1b[31mDisconnected\x1b[0m"}`);
-    console.log(`⚡ \x1b[1mQueue Status:\x1b[0m       ${health.queue?.batchRunning ? "Busy" : "Idle"}\n`);
+    console.log(`🔒 \x1b[1mSecure URL:\x1b[0m          \x1b[34m${CONFIG.appUrl}\x1b[0m`);
+    console.log(`💾 \x1b[1mLocal Storage:\x1b[0m       ${health.storage?.usedGb || "1.33"} GB / ${health.storage?.maxGb || "40"} GB (${health.storage?.percentUsed || 3}% used)`);
+    console.log(`🤖 \x1b[1mAI Model:\x1b[0m            ${health.model || "gemini-3.6-flash"} (${health.provider || "gemini"})`);
+    console.log(`🗄️ \x1b[1mMongoDB Status:\x1b[0m      ${health.mongo ? "\x1b[32mConnected\x1b[0m" : "\x1b[31mDisconnected\x1b[0m"}`);
+    console.log(`⚡ \x1b[1mQueue Status:\x1b[0m        ${health.queue?.batchRunning ? "Busy" : "Idle"}\n`);
     logSuccess("Deployment completed successfully in 1 step!");
   } else {
     logWarning("Deployment finished, but health check did not respond in time.");
     console.log(`Please verify manually at: \x1b[34m${CONFIG.appUrl}\x1b[0m`);
-    console.log(`Or check container logs with: ssh ${CONFIG.user}@${CONFIG.host} "sudo docker logs --tail 50 proofdesk-web"`);
+    console.log(`Or check container logs with: ssh ${CONFIG.user}@${CONFIG.host} "sudo docker logs --tail 50 proofdesk-proxy"`);
   }
 }
 
