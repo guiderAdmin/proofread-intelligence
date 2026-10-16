@@ -72,7 +72,7 @@ export function AnswerKeyExportModal({
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-slate-900 text-sm">Export Teacher's Answer Key</h3>
+            <h3 className="font-bold text-slate-900 text-sm">Export Teacher&apos;s Answer Key</h3>
             <p className="text-[11px] text-slate-400">Download or copy verified answers for this book</p>
           </div>
           <button

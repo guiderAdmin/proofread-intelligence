@@ -523,6 +523,7 @@ export function ReviewStage({
           >
             {displayedImageUrl ? (
               <div className="absolute inset-0 z-0 flex items-center justify-center bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={displayedImageUrl}
                   alt={`Page ${currentPage}`}
