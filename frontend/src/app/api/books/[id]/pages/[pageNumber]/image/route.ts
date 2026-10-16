@@ -34,9 +34,10 @@ export async function GET(_request: Request, { params }: { params: { id: string;
       const id = new URLSearchParams(searchStr).get("id");
       if (!id || id.includes("..")) throw new HttpError(404, "Page image is not ready");
 
-      const rootDir = path.default.resolve(storageRoot());
-      const targetPath = path.default.resolve(rootDir, id);
-      if (!targetPath.startsWith(rootDir + path.default.sep)) throw new HttpError(404, "Page image is not ready");
+      const pathMod = path.default || path;
+      const rootDir = pathMod.resolve(storageRoot());
+      const targetPath = pathMod.resolve(rootDir, id);
+      if (!targetPath.startsWith(rootDir + pathMod.sep)) throw new HttpError(404, "Page image is not ready");
       if (!existsSync(targetPath)) throw new HttpError(404, "Page image is not ready");
 
       const buffer = await fsp.readFile(targetPath);
