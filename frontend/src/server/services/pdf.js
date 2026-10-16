@@ -12,7 +12,11 @@ import { clampBox, contentText, layoutTranscript, findTextMatches, textContentWo
 import path from "path";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.js";
-import { WorkerMessageHandler } from "pdfjs-dist/legacy/build/pdf.worker.js";
+import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.js";
+const WorkerMessageHandler =
+  pdfjsWorker?.WorkerMessageHandler ||
+  pdfjsWorker?.default?.WorkerMessageHandler ||
+  pdfjsWorker;
 
 // Patch napi-rs/canvas to strip null bytes which cause C++ panics (Convert String to CString failed)
 try {
