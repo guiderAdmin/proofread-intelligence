@@ -1,8 +1,15 @@
 {
   "extends": ["next/core-web-vitals"],
+  "ignorePatterns": ["scripts/**", "tests/**", ".next*/**"],
   "overrides": [
     {
-      "files": ["src/server/**/*.js", "feature/**/server/**/*.js", "next.config.mjs", "tests/**/*.mjs"],
+      "files": [
+        "src/server/**/*.js",
+        "feature/**/server/**/*.js",
+        "next.config.mjs",
+        "tests/**/*.mjs",
+        "scripts/**/*"
+      ],
       "parser": "espree",
       "parserOptions": {
         "ecmaVersion": "latest",

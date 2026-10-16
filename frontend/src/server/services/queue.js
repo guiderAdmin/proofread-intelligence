@@ -22,7 +22,7 @@ import {
   refreshEvidenceIndex,
   buildAllChapterContexts,
 } from "../../../feature/chapter-proofreader/index.js";
-import { uploadPageImage, deleteAllPageImages, deleteUploadObject, downloadPdfObject, tempPdfPath, deleteBookStorage, bookPdfPath } from "../storage.js";
+import { uploadPageImage, deleteAllPageImages, deleteUploadObject, downloadPdfObject, tempPdfPath, deleteBookStorage, bookPdfPath, cleanOrphanStagingFiles } from "../storage.js";
 import { HttpError } from "../validation.js";
 import { commitReconciledAnalysis, mergeDetectedIssues } from "./issue-reconciliation.js";
 import { lintPageText } from "./linter.js";
@@ -31,6 +31,7 @@ const state = {
   batchRunning: false,
   batchStartedAt: 0,
 };
+let queuePausedUntil = 0;
 const workerOwner = `${process.pid}-${crypto.randomUUID()}`;
 const workerLockKey = "proofdesk-global-ai-worker";
 
@@ -323,8 +324,26 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
   } finally {
     await fs.unlink(tempImagePath).catch(() => {});
   }
-  const deterministicIssues = [];
-  const verifiedDeterministicIssues = [];
+  const prevPage = pageDoc.pageNumber > 1
+    ? await Page.findOne({ bookId: book._id, pageNumber: pageDoc.pageNumber - 1 }).select("textExtract").lean()
+    : null;
+  const nextPage = pageDoc.pageNumber < book.pageCount
+    ? await Page.findOne({ bookId: book._id, pageNumber: pageDoc.pageNumber + 1 }).select("textExtract").lean()
+    : null;
+  const prevPageSnippet = prevPage?.textExtract || "";
+  const nextPageSnippet = nextPage?.textExtract || "";
+
+  const deterministicIssues = lintPageText({
+    text: pageEvidence.structuredText || pageDoc.textExtract || "",
+    pageNumber: pageDoc.pageNumber,
+    pageCount: book.pageCount,
+    expectedPageNumber: pageDoc.pageNumber,
+    prevPageText: prevPageSnippet,
+    currentChapter: "",
+    currentUnit: "",
+    toc: book.structure?.toc || [],
+  });
+  const verifiedDeterministicIssues = deterministicIssues.filter((i) => (i.confidence || 0.8) >= 0.7);
   // Save local detections before a remote request: an outage or malformed
   // response must not erase findings that were already verified in page text.
   const savedEvidence = await commitReconciledAnalysis({
@@ -383,6 +402,9 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
       expectedUnit,
       expectedChapter,
       tocSummary,
+      prevPageSnippet,
+      nextPageSnippet,
+      knowledgeBase: book.knowledgeBase || [],
       model: book.model,
       thinkingLevel: book.thinkingLevel,
       projectInstructions: book.proofreadingInstructions || "",
@@ -426,6 +448,13 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
   if (!completedPage) return;
   pageDoc = completedPage;
   console.log(`[page ${pageDoc.pageNumber}] done (${pageDoc.issues.length} issues)`);
+
+  if (Array.isArray(result.new_rules) && result.new_rules.length > 0) {
+    await Book.updateOne(
+      { _id: book._id },
+      { $addToSet: { knowledgeBase: { $each: result.new_rules } } }
+    ).catch(() => {});
+  }
 
   emit(book._id, "page", { page: serializePage(pageDoc) });
   await refreshBookStats(book._id);
@@ -486,6 +515,9 @@ async function processOnePageSafe(page,options={}) {
     if (isFatalAuth) {
       console.error(`[page ${page.pageNumber}] FATAL AUTH ERROR: ${msg.slice(0, 140)}`);
     } else if (retryable) {
+      if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED")) {
+        queuePausedUntil = Math.max(queuePausedUntil, Date.now() + 30000);
+      }
       console.warn(`[page ${page.pageNumber}] single attempt failed: ${msg.slice(0, 140)}`);
     } else {
       console.error(`[page ${page.pageNumber}]`, err);
@@ -494,6 +526,7 @@ async function processOnePageSafe(page,options={}) {
 }
 
 export async function claimBatch({bookId,limit=batchSize()}={}) {
+  if (Date.now() < queuePausedUntil) return [];
   const active = await Book.find({ ...(bookId ? {_id:bookId}:{}), status:{$in:["queued","processing"]} }).select("_id");
   const activeIds=active.map(book=>book._id);
 
@@ -690,6 +723,52 @@ export async function recoverStalePages({ allProcessing = false } = {}) {
     if(!process.env.VERCEL)setTimeout(() => tick(), 500);
   }
   return res.modifiedCount;
+}
+
+// A live claim refreshes its heartbeat every 30s. Three missed beats means the
+// process that owned it is gone (crash, container restart, power loss).
+const DEAD_CLAIM_MS = 3 * 60 * 1000;
+
+/**
+ * Startup recovery after a crash, container restart or power loss.
+ * Only dead work is touched: a sibling process (web vs worker container) that
+ * is still alive keeps refreshing heartbeats, so its claims are never revoked.
+ */
+export async function recoverWorkerOnStartup() {
+  try {
+    const deadBefore = new Date(Date.now() - DEAD_CLAIM_MS);
+    const liveWork = await Page.exists({ status: "processing", processingHeartbeatAt: { $gte: deadBefore } });
+
+    // 1. A dead process's lease would otherwise block the queue for ~16 minutes.
+    if (!liveWork) await QueueLock.deleteMany({ key: workerLockKey });
+
+    // 2. Requeue pages whose owner stopped sending heartbeats.
+    const res = await Page.updateMany(
+      { status: "processing", $or: [
+        { processingHeartbeatAt: { $lt: deadBefore } },
+        { processingHeartbeatAt: { $exists: false }, updatedAt: { $lt: deadBefore } },
+      ] },
+      { $set: { status: "pending" }, $unset: { error: 1, analysisRunId: 1, processingHeartbeatAt: 1 } }
+    );
+    if (res.modifiedCount) console.log(`[startup recovery] requeued ${res.modifiedCount} interrupted page(s)`);
+
+    // 3. Books with recoverable pages go back to the queue.
+    const pendingBookIds = await Page.distinct("bookId", { status: "pending" });
+    if (pendingBookIds.length) {
+      await Book.updateMany({ _id: { $in: pendingBookIds }, status: "processing" }, { $set: { status: "queued" } });
+    }
+
+    // 4. A book whose PDF was never assembled cannot be resumed; tell the user.
+    await Book.updateMany(
+      { filePath: "pending", createdAt: { $lt: new Date(Date.now() - 10 * 60 * 1000) }, status: { $in: ["setup", "queued", "processing"] } },
+      { $set: { status: "error", error: "Upload was interrupted by a server restart. Please upload this PDF again." } }
+    );
+
+    // 5. Half-written staging files from the interrupted process.
+    await cleanOrphanStagingFiles();
+  } catch (err) {
+    console.error("[startup recovery] failed:", err?.message || err);
+  }
 }
 
 export async function enqueueBook(book) {

@@ -38,9 +38,10 @@ export async function POST(request: Request) {
     }
     const timestamp = Math.round(new Date().getTime() / 1000);
     
-    const reqUrl = new URL(request.url);
-    const uploadPath = reqUrl.pathname.replace(/\/upload-url\/?$/, "/upload-local");
-    const uploadUrl = uploadPath.startsWith("/") ? uploadPath : `/${uploadPath}`;
+    // Never derive this from request.url: Next.js strips basePath from it, which
+    // produced "/api/upload-local" (404) behind /proofreader in production.
+    const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/+$/, "");
+    const uploadUrl = `${basePath}/api/upload-local`;
 
     return NextResponse.json({ 
       uploadUrl,

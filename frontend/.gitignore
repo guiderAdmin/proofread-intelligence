@@ -51,3 +51,4 @@ next-env.d.ts
 /.next-reliability-check/
 
 /.next-dev/
+/.next-*/

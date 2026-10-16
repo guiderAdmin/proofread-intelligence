@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Book from "../src/server/models/Book.js";
 import Page from "../src/server/models/Page.js";
 import QueueLock from "../src/server/models/QueueLock.js";
-import { reanalyzePage, resumeBook, recoverStalePages } from "../src/server/services/queue.js";
+import { reanalyzePage, resumeBook, recoverStalePages, recoverWorkerOnStartup } from "../src/server/services/queue.js";
 
 test("reanalyzing a finished page retains earlier findings and review decisions", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -64,4 +64,32 @@ test("ordinary recovery uses processing heartbeat rather than unchanged finding 
   assert.equal(recoveryFilter.status, "processing");
   assert.equal(recoveryFilter.$or[0].processingHeartbeatAt.$lt instanceof Date, true);
   assert.deepEqual(recoveryFilter.$or[1].processingHeartbeatAt, { $exists: false });
+});
+
+test("startup recovery requeues only dead claims and clears the dead lease", async (t) => {
+  t.mock.method(Page, "exists", async () => null);
+  const lockDelete = t.mock.method(QueueLock, "deleteMany", async () => ({ deletedCount: 1 }));
+  let pageFilter;
+  t.mock.method(Page, "updateMany", async (filter) => { pageFilter = filter; return { modifiedCount: 3 }; });
+  t.mock.method(Page, "distinct", async () => ["book"]);
+  const bookUpdates = [];
+  t.mock.method(Book, "updateMany", async (filter, update) => { bookUpdates.push({ filter, update }); return { modifiedCount: 1 }; });
+
+  await recoverWorkerOnStartup();
+
+  assert.equal(lockDelete.mock.callCount(), 1);
+  assert.equal(pageFilter.status, "processing");
+  assert.ok(pageFilter.$or[0].processingHeartbeatAt.$lt instanceof Date, "must only requeue pages with a stale heartbeat");
+  assert.equal(bookUpdates[0].update.$set.status, "queued");
+  assert.equal(bookUpdates[1].filter.filePath, "pending");
+});
+
+test("startup recovery never removes the lease of a live sibling container", async (t) => {
+  t.mock.method(Page, "exists", async () => ({ _id: "live-page" }));
+  const lockDelete = t.mock.method(QueueLock, "deleteMany", async () => { throw new Error("must not delete a live lease"); });
+  t.mock.method(Page, "updateMany", async () => ({ modifiedCount: 0 }));
+  t.mock.method(Page, "distinct", async () => []);
+  t.mock.method(Book, "updateMany", async () => ({ modifiedCount: 0 }));
+  await recoverWorkerOnStartup();
+  assert.equal(lockDelete.mock.callCount(), 0);
 });

@@ -1,37 +1,35 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
-import { storageRoot } from "@/server/storage.js";
+import { assertSameOrigin, apiError, HttpError } from "@/server/http.js";
+import { storageRoot, validateUploadKey } from "@/server/storage.js";
 
 export const runtime = "nodejs";
 
+// The browser sends 10 MB chunks; allow headroom for multipart overhead.
+const MAX_CHUNK_BYTES = 12 * 1024 * 1024;
+
 export async function POST(request: Request) {
   try {
+    assertSameOrigin(request);
     const formData = await request.formData();
-    const file = formData.get("file") as File;
-    const publicId = formData.get("public_id") as string;
+    const file = formData.get("file");
+    const publicId = validateUploadKey(formData.get("public_id"));
+    if (!(file instanceof Blob) || file.size === 0) throw new HttpError(400, "Missing upload chunk");
+    if (file.size > MAX_CHUNK_BYTES) throw new HttpError(413, "Upload chunk is too large");
 
-    if (!file || !publicId) {
-      return NextResponse.json({ error: "Missing file or public_id" }, { status: 400 });
-    }
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-    
     const storageDir = path.resolve(storageRoot());
-    await fs.mkdir(storageDir, { recursive: true });
-    
     const targetPath = path.resolve(storageDir, publicId);
-    if (!targetPath.startsWith(storageDir)) {
-      return NextResponse.json({ error: "Invalid upload path" }, { status: 400 });
-    }
-    
-    await fs.mkdir(path.dirname(targetPath), { recursive: true });
-    
-    await fs.writeFile(targetPath, buffer);
+    if (!targetPath.startsWith(storageDir + path.sep)) throw new HttpError(400, "Invalid upload path");
 
-    return NextResponse.json({ success: true, url: `/local-storage/${publicId}` });
-  } catch (error: any) {
-    console.error("Local upload error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    // Write to a temp name then rename so a crash never leaves a truncated part.
+    const tempPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(tempPath, Buffer.from(await file.arrayBuffer()));
+    await fs.rename(tempPath, targetPath);
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return apiError(error, "Unable to store the PDF upload");
   }
 }

@@ -241,3 +241,30 @@ test("ordinary SAGE conversation never restores the full source PDF",async()=>{
   }
   assert.equal(fixture.pdfRecoveries(),0);
 });
+
+test("upload-url includes NEXT_PUBLIC_BASE_PATH prefix in uploadUrl", async () => {
+  const prevBasePath = process.env.NEXT_PUBLIC_BASE_PATH;
+  try {
+    process.env.NEXT_PUBLIC_BASE_PATH = "/proofreader";
+    const route = await loadRoute("../src/app/api/upload-url/route.ts", {
+      "@/server/storage.js": {
+        safePdfName: (name) => name,
+        MAX_PDF_BYTES: 250 * 1024 * 1024,
+        MAX_PDF_PARTS: 64,
+        assertStorageQuotaAvailable: async () => {},
+      },
+    });
+    const req = new Request("http://localhost:3000/api/upload-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: "document.pdf", fileSize: 1024, partIndex: 0 }),
+    });
+    const res = await route.POST(req);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.uploadUrl, "/proofreader/api/upload-local");
+  } finally {
+    if (prevBasePath === undefined) delete process.env.NEXT_PUBLIC_BASE_PATH;
+    else process.env.NEXT_PUBLIC_BASE_PATH = prevBasePath;
+  }
+});

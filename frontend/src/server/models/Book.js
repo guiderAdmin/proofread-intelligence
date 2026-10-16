@@ -54,6 +54,7 @@ const bookSchema = new mongoose.Schema(
       default: () => [],
     },
     analysisFailureCount: { type:Number,default:0 },
+    knowledgeBase: { type: [String], default: () => [] },
     error: String,
     // Local storage key for source PDF upload parts
     pdfStorageKey: { type: String, default: "" },

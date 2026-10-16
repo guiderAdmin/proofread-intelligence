@@ -17,6 +17,7 @@ const isHelp = args.includes("--help") || args.includes("-h");
 const skipPush = args.includes("--skip-push");
 const fastRestart = args.includes("--fast");
 const autoCommit = args.includes("--auto-commit");
+const skipSmoke = args.includes("--skip-smoke");
 
 if (isHelp) {
   console.log(`
@@ -27,6 +28,7 @@ Usage:
 
 Options:
   --skip-push    Skip git commit/push and deploy currently pushed remote code
+  --skip-smoke   Skip local production smoke test before deploy
   --auto-commit  Automatically commit pending local changes before push
   --fast         Restart containers without full docker build (fast restart)
   --help, -h     Show this help message
@@ -121,6 +123,18 @@ async function main() {
   console.log("\x1b[1m\x1b[35m   🚀 ProofDesk Automated Production Deployment    \x1b[0m");
   console.log("\x1b[1m\x1b[35m===================================================\x1b[0m");
   console.log(`Target: \x1b[1m${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}\x1b[0m\n`);
+
+  // Step 0: Pre-flight Production Smoke Test
+  if (!skipSmoke) {
+    logStep(0, "Running Pre-Flight Production Smoke Test");
+    console.log("Validating base-path routing, upload streaming, and asset reachability...");
+    const smoke = spawnSync("node", ["scripts/smoke-prod.mjs"], { cwd: "frontend", stdio: "inherit" });
+    if (smoke.status !== 0) {
+      logError("Production smoke test failed! Deployment blocked to protect production.");
+      process.exit(1);
+    }
+    logSuccess("Production smoke test passed cleanly.");
+  }
 
   // Step 1: Git state and push
   logStep(1, "Checking Local Git Repository");

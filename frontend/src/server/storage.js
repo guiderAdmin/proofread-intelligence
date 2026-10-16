@@ -223,6 +223,31 @@ export async function cleanStagedUploads(maxAgeMs = 2 * 60 * 60 * 1000) {
   } catch {}
 }
 
+/**
+ * Remove half-written `<book>/<file>.pdf.<uuid>.download` staging files left by
+ * a crash or power loss. Files younger than 10 minutes may belong to a live
+ * download in another container and are left alone.
+ */
+export async function cleanOrphanStagingFiles(minAgeMs = 10 * 60 * 1000) {
+  try {
+    const root = storageRoot();
+    const now = Date.now();
+    const dirs = [root];
+    for (const entry of await fsp.readdir(root, { withFileTypes: true }).catch(() => [])) {
+      if (entry.isDirectory()) dirs.push(path.join(root, entry.name));
+    }
+    for (const dir of dirs) {
+      for (const entry of await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+        if (!entry.isFile() || !entry.name.endsWith(".download")) continue;
+        const filePath = path.join(dir, entry.name);
+        const stat = await fsp.stat(filePath).catch(() => null);
+        if (stat && now - stat.mtimeMs > minAgeMs) await fsp.unlink(filePath).catch(() => {});
+      }
+    }
+    await cleanStagedUploads();
+  } catch {}
+}
+
 let cachedUsageBytes = 0;
 let lastUsageCheck = 0;
 

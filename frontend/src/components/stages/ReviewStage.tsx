@@ -126,6 +126,52 @@ export function ReviewStage({
 
   const pageContainerRef = useRef<HTMLDivElement>(null);
   const activeIssue = issues.find((i) => i.id === activeIssueId);
+  const currentPageData = pages.find((p) => (p.page_number ?? (p as any).pageNumber) === currentPage);
+  const currentImageUrl = currentPageData?.image_url || (currentPageData as any)?.imageUrl;
+
+  const isCurrentIssueOnPage = Boolean(
+    activeIssue && (activeIssue.page ?? activeIssue.pageIndex) === currentPage
+  );
+  const isCurrentMarkOnPage = Boolean(
+    customMarks.some((m) => m.id === activeMarkId && m.page === currentPage)
+  );
+
+  // Persistent double-buffered page image display:
+  // Holds the previous page image in view until the incoming image is fully loaded,
+  // preventing any white flash or blank frame during page switches or refresh.
+  const [displayedImageUrl, setDisplayedImageUrl] = useState<string | null>(currentImageUrl);
+
+  // Eagerly pre-cache adjacent page images in memory (prev, current, next 2)
+  useEffect(() => {
+    if (!pages || pages.length === 0) return;
+    const toPreload = [currentPage - 1, currentPage, currentPage + 1, currentPage + 2];
+    toPreload.forEach((pNum) => {
+      if (pNum < 1 || pNum > totalPages) return;
+      const pData = pages.find((p) => (p.page_number ?? (p as any).pageNumber) === pNum);
+      const url = pData?.image_url || (pData as any)?.imageUrl;
+      if (url) {
+        const img = new Image();
+        img.src = url;
+      }
+    });
+  }, [currentPage, pages, totalPages]);
+
+  // Seamlessly swap to incoming image once loaded
+  useEffect(() => {
+    if (!currentImageUrl) {
+      setDisplayedImageUrl(null);
+      return;
+    }
+    const img = new Image();
+    img.src = currentImageUrl;
+    if (img.complete) {
+      setDisplayedImageUrl(currentImageUrl);
+    } else {
+      img.onload = () => {
+        setDisplayedImageUrl(currentImageUrl);
+      };
+    }
+  }, [currentImageUrl]);
 
 
   const handleOnlineSearch = async (e: React.FormEvent) => {
@@ -309,10 +355,10 @@ export function ReviewStage({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIssueId, currentPage, issues, totalPages]);
 
-  // Keep the active issue's sidebar card and canvas box in view (retrying briefly
-  // because the PDF page may still be rendering after a page change).
+  // Keep the active issue's sidebar card and canvas box in view only when
+  // the active issue is actually on the currently visible page.
   useEffect(() => {
-    if (!activeIssueId) return undefined;
+    if (!activeIssueId || !isCurrentIssueOnPage) return undefined;
     let tries = 0;
     const timer = setInterval(() => {
       tries += 1;
@@ -329,7 +375,7 @@ export function ReviewStage({
     return () => clearInterval(timer);
   // scrollToIssueBox is a stable-in-effect helper that only reads the DOM.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIssueId, currentPage]);
+  }, [activeIssueId, currentPage, isCurrentIssueOnPage]);
 
   /** Scroll only the PDF canvas viewport to center the issue box — never scrolls the outer layout. */
   const scrollToIssueBox = (issueId: number) => {
@@ -383,7 +429,8 @@ export function ReviewStage({
     <div ref={mainContainerRef} className="flex h-full w-full relative z-10 font-sans bg-white flex-grow overflow-hidden min-h-0 rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)]">
       
       {/* Leader Line for Active Issue or Mark */}
-      {(activeIssueId && activeRightTab === "automated") || (activeMarkId && activeRightTab === "manual") ? (
+      {((activeIssueId && activeRightTab === "automated" && isCurrentIssueOnPage) ||
+        (activeMarkId && activeRightTab === "manual" && isCurrentMarkOnPage)) ? (
         <LeaderLine
           rootRef={mainContainerRef}
           fromId={activeRightTab === "automated" ? `issue-box-${activeIssueId}` : `mark-box-${activeMarkId}`}
@@ -474,38 +521,38 @@ export function ReviewStage({
               cursor: activeTool !== "select" ? "crosshair" : "default",
             }}
           >
-            {fileUrl ? (
-              <div className="absolute inset-0 z-0 flex items-center justify-center bg-slate-50">
+            {displayedImageUrl ? (
+              <div className="absolute inset-0 z-0 flex items-center justify-center bg-white">
+                <img
+                  src={displayedImageUrl}
+                  alt={`Page ${currentPage}`}
+                  className="w-full h-full object-contain pointer-events-none select-none"
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalWidth && img.naturalHeight && (!pageDims || Math.abs(pageDims.w - img.naturalWidth) > 2 || Math.abs(pageDims.h - img.naturalHeight) > 2)) {
+                      setPageDims({ w: img.naturalWidth, h: img.naturalHeight });
+                    }
+                  }}
+                />
+              </div>
+            ) : fileUrl ? (
+              <div className="absolute inset-0 z-0 flex items-center justify-center bg-white">
                 <Document
                   file={fileUrl}
                   onLoadSuccess={onDocumentLoadSuccess}
-                  loading={<div className="text-slate-400 font-mono text-xs animate-pulse">Loading PDF...</div>}
+                  loading={null}
                 >
                   <Page
                     pageNumber={currentPage}
                     width={CANVAS_WIDTH}
-                    renderTextLayer={true}
+                    renderTextLayer={false}
                     renderAnnotationLayer={false}
-                    loading={
-                      <div className="absolute inset-0 bg-white flex flex-col justify-start p-8">
-                        <div className="w-full h-full border-2 border-slate-100 rounded-xl p-8 flex flex-col gap-4 animate-pulse">
-                          <div className="h-4 bg-slate-200/80 rounded-full w-3/4 mb-4" />
-                          <div className="h-3 bg-slate-100 rounded-full w-5/6" />
-                          <div className="h-3 bg-slate-100 rounded-full w-full" />
-                          <div className="h-3 bg-slate-100 rounded-full w-2/3" />
-                          <div className="h-3 bg-slate-100 rounded-full w-1/3 mb-4" />
-                          <div className="h-3 bg-slate-100 rounded-full w-3/4" />
-                          <div className="h-3 bg-slate-100 rounded-full w-4/5" />
-                          <div className="h-3 bg-slate-100 rounded-full w-1/2" />
-                          <div className="h-3 bg-slate-100 rounded-full w-2/5" />
-                        </div>
-                      </div>
-                    }
+                    loading={null}
                     onLoadSuccess={(page: any) => {
                       const vp = page.getViewport ? page.getViewport({ scale: 1 }) : null;
                       const w = vp?.width || page?.originalWidth || page?.width;
                       const h = vp?.height || page?.originalHeight || page?.height;
-                      if (w && h) {
+                      if (w && h && (!pageDims || Math.abs(pageDims.w - w) > 2 || Math.abs(pageDims.h - h) > 2)) {
                         setPageDims({ w, h });
                       }
                     }}
@@ -514,7 +561,7 @@ export function ReviewStage({
               </div>
             ) : (
               <div className="absolute inset-0 bg-white flex flex-col justify-start p-8 z-0">
-                <div className="w-full h-full border-2 border-slate-100 rounded-xl p-8 flex flex-col gap-4 animate-pulse">
+                <div className="w-full h-full border-2 border-slate-100 rounded-xl p-8 flex flex-col gap-4">
                   <div className="h-4 bg-slate-200/80 rounded-full w-3/4 mb-4" />
                   <div className="h-3 bg-slate-100 rounded-full w-5/6" />
                   <div className="h-3 bg-slate-100 rounded-full w-full" />
@@ -527,6 +574,7 @@ export function ReviewStage({
                 </div>
               </div>
             )}
+
 
 
             {/* Render ALL issue bbox overlays for current page */}
