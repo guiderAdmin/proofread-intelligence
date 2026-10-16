@@ -14,4 +14,4 @@ const {loadEnvConfig}=require("@next/env");loadEnvConfig(process.cwd(),false);
     if(!stopped)await new Promise(resolve=>setTimeout(resolve,3000));
   }
   await require("mongoose").disconnect();
-})().catch(()=>{process.stderr.write("Worker configuration is unavailable.\n");process.exitCode=1;});
+})().catch((err)=>{process.stderr.write(`Worker configuration is unavailable: ${err?.stack || err?.message || err}\n`);process.exitCode=1;});
