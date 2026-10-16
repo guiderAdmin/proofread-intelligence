@@ -80,7 +80,7 @@ export default function ProofreaderFlow() {
     return ["upload", "context_setup", "analysis", "dashboard", "review", "export"].includes(saved || "") ? saved as "upload" | "context_setup" | "analysis" | "dashboard" | "review" | "export" : "upload";
   });
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
-  const [sidebarActiveTab, setSidebarActiveTab] = useState<"proofreading" | "preview" | "settings">("proofreading");
+  const [sidebarActiveTab, setSidebarActiveTab] = useState<"proofreading" | "preview" | "answer-key" | "settings">("proofreading");
   
   const [activePdfFilename, setActivePdfFilename] = useState<string | null>(null);
   const uploadPartsRef = useRef(1);
@@ -786,7 +786,11 @@ export default function ProofreaderFlow() {
         formData.append("signature", uploadTicket.signature);
         formData.append("public_id", uploadTicket.publicId);
 
-        const uploadRes = await fetch(uploadTicket.uploadUrl, {
+        // Use the uploadUrl supplied by the server ticket — it already includes the
+        // correct basePath prefix (set server-side from NEXT_PUBLIC_BASE_PATH).
+        // Falling back to a client-constructed path only if the ticket omits the field.
+        const chunkUploadUrl = uploadTicket.uploadUrl || ((process.env.NEXT_PUBLIC_BASE_PATH || "") + "/api/upload-local");
+        const uploadRes = await fetch(chunkUploadUrl, {
           method: "POST",
           body: formData,
         });
