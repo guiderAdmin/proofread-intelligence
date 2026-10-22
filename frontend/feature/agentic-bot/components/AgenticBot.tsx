@@ -77,26 +77,60 @@ function ResponseText({ content }: { content: string }) {
   );
 }
 
+type VisualTarget = {
+  source: CanvasImageSource;
+  bounds: DOMRect;
+  nativeWidth: number;
+  nativeHeight: number;
+};
+
+function getVisiblePageElements(): VisualTarget[] {
+  const targets: VisualTarget[] = [];
+
+  // 1. Canvases from react-pdf or review viewport
+  const canvases = Array.from(document.querySelectorAll(".react-pdf__Page canvas, [data-page-container] canvas, canvas")) as HTMLCanvasElement[];
+  for (const c of canvases) {
+    const b = c.getBoundingClientRect();
+    if (c.width > 0 && c.height > 0 && b.width > 0 && b.height > 0) {
+      targets.push({ source: c, bounds: b, nativeWidth: c.width, nativeHeight: c.height });
+    }
+  }
+
+  // 2. Rendered image in ReviewStage
+  const images = Array.from(document.querySelectorAll('img[alt^="Page "], img[alt*="Page"], [data-page-container] img, img[src*="/pages/"], img[src*="local-image"]')) as HTMLImageElement[];
+  for (const img of images) {
+    const b = img.getBoundingClientRect();
+    const nw = img.naturalWidth || img.width;
+    const nh = img.naturalHeight || img.height;
+    if (nw > 0 && nh > 0 && b.width > 0 && b.height > 0) {
+      targets.push({ source: img, bounds: b, nativeWidth: nw, nativeHeight: nh });
+    }
+  }
+
+  return targets;
+}
+
 function cropPdfCanvas(rect: CaptureRect): string | null {
-  const canvases = Array.from(document.querySelectorAll(".react-pdf__Page canvas")) as HTMLCanvasElement[];
-  let best: { canvas: HTMLCanvasElement; overlap: number; bounds: DOMRect } | null = null;
-  for (const canvas of canvases) {
-    const bounds = canvas.getBoundingClientRect();
+  const targets = getVisiblePageElements();
+  let best: { target: VisualTarget; overlap: number } | null = null;
+  for (const target of targets) {
+    const bounds = target.bounds;
     const overlapW = Math.max(0, Math.min(rect.left + rect.width, bounds.right) - Math.max(rect.left, bounds.left));
     const overlapH = Math.max(0, Math.min(rect.top + rect.height, bounds.bottom) - Math.max(rect.top, bounds.top));
     const overlap = overlapW * overlapH;
-    if (overlap > (best?.overlap || 0)) best = { canvas, overlap, bounds };
+    if (overlap > (best?.overlap || 0)) best = { target, overlap };
   }
   if (!best || best.overlap < 25) return null;
 
-  const left = Math.max(rect.left, best.bounds.left);
-  const top = Math.max(rect.top, best.bounds.top);
-  const right = Math.min(rect.left + rect.width, best.bounds.right);
-  const bottom = Math.min(rect.top + rect.height, best.bounds.bottom);
-  const scaleX = best.canvas.width / best.bounds.width;
-  const scaleY = best.canvas.height / best.bounds.height;
-  const sx = Math.max(0, (left - best.bounds.left) * scaleX);
-  const sy = Math.max(0, (top - best.bounds.top) * scaleY);
+  const { target } = best;
+  const left = Math.max(rect.left, target.bounds.left);
+  const top = Math.max(rect.top, target.bounds.top);
+  const right = Math.min(rect.left + rect.width, target.bounds.right);
+  const bottom = Math.min(rect.top + rect.height, target.bounds.bottom);
+  const scaleX = target.nativeWidth / target.bounds.width;
+  const scaleY = target.nativeHeight / target.bounds.height;
+  const sx = Math.max(0, (left - target.bounds.left) * scaleX);
+  const sy = Math.max(0, (top - target.bounds.top) * scaleY);
   const sw = Math.max(1, (right - left) * scaleX);
   const sh = Math.max(1, (bottom - top) * scaleY);
   const maxSide = 2000;
@@ -106,19 +140,44 @@ function cropPdfCanvas(rect: CaptureRect): string | null {
   output.height = Math.max(1, Math.round(sh * outputScale));
   const context = output.getContext("2d");
   if (!context) return null;
-  context.drawImage(best.canvas, sx, sy, sw, sh, 0, 0, output.width, output.height);
-  return output.toDataURL("image/jpeg", 0.82);
+
+  try {
+    context.drawImage(target.source, sx, sy, sw, sh, 0, 0, output.width, output.height);
+    return output.toDataURL("image/jpeg", 0.85);
+  } catch (err) {
+    console.error("Failed to crop region:", err);
+    return null;
+  }
 }
 
 /**
  * Capture the largest rendered instance of the active PDF page. Review view can
  * contain both a thumbnail and the main page, so choosing by rendered area
- * prevents the assistant from receiving a tiny sidebar image. The snapshot is
- * created at send time, making the visual evidence match what the user is
- * currently viewing rather than a stale server-side extraction.
+ * prevents the assistant from receiving a tiny sidebar image. Supports both
+ * React-PDF canvas rendering and server-rendered page <img> elements.
  */
 function captureActivePdfPage(pageNumber: number): string | null {
-  const exactSelector = `.react-pdf__Page[data-page-number="${pageNumber}"] canvas`;
+  // 1. Try finding an exact image for this page number
+  const exactImg = document.querySelector(`img[alt="Page ${pageNumber}"], img[alt*="Page ${pageNumber}"], [data-page-container][data-page-number="${pageNumber}"] img, img[src*="/pages/${pageNumber}/image"]`) as HTMLImageElement;
+  if (exactImg && (exactImg.naturalWidth || exactImg.width) > 0) {
+    const nw = exactImg.naturalWidth || exactImg.width;
+    const nh = exactImg.naturalHeight || exactImg.height;
+    const maxSide = 2000;
+    const scale = Math.min(1, maxSide / Math.max(nw, nh));
+    const output = document.createElement("canvas");
+    output.width = Math.max(1, Math.round(nw * scale));
+    output.height = Math.max(1, Math.round(nh * scale));
+    const context = output.getContext("2d");
+    if (context) {
+      try {
+        context.drawImage(exactImg, 0, 0, output.width, output.height);
+        return output.toDataURL("image/jpeg", 0.9);
+      } catch {}
+    }
+  }
+
+  // 2. Try exact canvas selector from react-pdf
+  const exactSelector = `.react-pdf__Page[data-page-number="${pageNumber}"] canvas, [data-page-container][data-page-number="${pageNumber}"] canvas`;
   const candidates = Array.from(document.querySelectorAll(exactSelector)) as HTMLCanvasElement[];
   const source = candidates
     .filter((canvas) => {
@@ -130,18 +189,43 @@ function captureActivePdfPage(pageNumber: number): string | null {
       const bBounds = b.getBoundingClientRect();
       return (bBounds.width * bBounds.height) - (aBounds.width * aBounds.height);
     })[0];
-  if (!source) return null;
 
-  const maxSide = 2000;
-  const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
-  const output = document.createElement("canvas");
-  output.width = Math.max(1, Math.round(source.width * scale));
-  output.height = Math.max(1, Math.round(source.height * scale));
-  const context = output.getContext("2d");
-  if (!context) return null;
-  context.drawImage(source, 0, 0, source.width, source.height, 0, 0, output.width, output.height);
-  return output.toDataURL("image/jpeg", 0.9);
+  if (source) {
+    const maxSide = 2000;
+    const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
+    const output = document.createElement("canvas");
+    output.width = Math.max(1, Math.round(source.width * scale));
+    output.height = Math.max(1, Math.round(source.height * scale));
+    const context = output.getContext("2d");
+    if (context) {
+      try {
+        context.drawImage(source, 0, 0, source.width, source.height, 0, 0, output.width, output.height);
+        return output.toDataURL("image/jpeg", 0.9);
+      } catch {}
+    }
+  }
+
+  // 3. Fallback to largest visible page target
+  const allTargets = getVisiblePageElements();
+  if (allTargets.length > 0) {
+    const bestTarget = allTargets.sort((a, b) => (b.bounds.width * b.bounds.height) - (a.bounds.width * a.bounds.height))[0];
+    const maxSide = 2000;
+    const scale = Math.min(1, maxSide / Math.max(bestTarget.nativeWidth, bestTarget.nativeHeight));
+    const output = document.createElement("canvas");
+    output.width = Math.max(1, Math.round(bestTarget.nativeWidth * scale));
+    output.height = Math.max(1, Math.round(bestTarget.nativeHeight * scale));
+    const context = output.getContext("2d");
+    if (context) {
+      try {
+        context.drawImage(bestTarget.source, 0, 0, output.width, output.height);
+        return output.toDataURL("image/jpeg", 0.9);
+      } catch {}
+    }
+  }
+
+  return null;
 }
+
 
 function requestsFullPageVisual(message: string) {
   const text = message.toLowerCase().replace(/\s+/g, " ").trim();

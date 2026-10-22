@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { UploadCloud, ChevronRight, File as FileIcon, ChevronDown, FolderOpen, Clock3, ArrowRight, Zap, X, Cpu, Sparkles, Settings, CheckCircle2, Trash2, Bot } from "lucide-react";
+import { UploadCloud, ChevronRight, File as FileIcon, ChevronDown, FolderOpen, Clock3, ArrowRight, Zap, X, Cpu, Sparkles, Settings, CheckCircle2, Trash2, Bot, Search } from "lucide-react";
 
 interface SavedBookSummary {
   id: string;
@@ -45,6 +45,8 @@ export function UploadStage({ selectedFile, onFileSelect, onStartAnalysis, saved
   const [bookToDelete, setBookToDelete] = useState<SavedBookSummary | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [openingBookId, setOpeningBookId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showAllBooks, setShowAllBooks] = useState(false);
 
   const handleContainerClick = () => {
     fileInputRef.current?.click();
@@ -171,14 +173,35 @@ export function UploadStage({ selectedFile, onFileSelect, onStartAnalysis, saved
 
         {/* Recent Proofreads */}
         <section className="bg-white border border-slate-200/70 rounded-xl shadow-sm overflow-hidden shrink-0">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center">
                 <Clock3 className="h-3.5 w-3.5 text-slate-500" />
               </div>
-              <h3 className="text-[12px] font-bold uppercase tracking-widest text-slate-600">Recent Proofreads</h3>
+              <h3 className="text-[12px] font-bold uppercase tracking-widest text-slate-600">All Proofread Projects</h3>
             </div>
-            <span className="text-[11px] font-mono text-slate-400 bg-slate-50 px-2 py-0.5 rounded-md">{savedBooks.length} saved</span>
+            <div className="flex items-center gap-2.5">
+              {savedBooks.length > 3 && (
+                <div className="relative">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search proofreads..."
+                    className="text-xs pl-8 pr-3 py-1 rounded-lg border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:border-brand-500 w-40 sm:w-52 transition-all"
+                  />
+                  {searchQuery && (
+                    <button onClick={() => setSearchQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+              <span className="text-[11px] font-mono text-slate-400 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-100">
+                {savedBooks.length} total
+              </span>
+            </div>
           </div>
           {savedBooksLoading ? (
             <div className="px-5 py-8 flex items-center justify-center">
@@ -192,80 +215,117 @@ export function UploadStage({ selectedFile, onFileSelect, onStartAnalysis, saved
               <FolderOpen className="h-8 w-8 text-slate-300 mx-auto mb-2" />
               <p className="text-sm text-slate-400">Completed and active proofreads will appear here.</p>
             </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {savedBooks.slice(0, 8).map((book) => {
-                const complete = Number(book.progress?.done || 0);
-                const progress = book.pageCount ? Math.round((complete / book.pageCount) * 100) : 0;
-                return (
-                  <div 
-                    key={book.id} 
-                    role="button"
-                    tabIndex={0}
-                    onClick={async () => {
-                      if (openingBookId) return;
-                      setOpeningBookId(book.id);
-                      try {
-                        await onOpenSaved?.(book);
-                      } finally {
-                        setOpeningBookId(null);
-                      }
-                    }} 
-                    onKeyDown={async (e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        if (openingBookId) return;
-                        setOpeningBookId(book.id);
-                        try {
-                          await onOpenSaved?.(book);
-                        } finally {
-                          setOpeningBookId(null);
-                        }
-                      }
-                    }}
-                    className={`w-full px-5 py-3.5 flex items-center gap-3.5 text-left transition-colors group ${openingBookId === book.id ? 'bg-slate-50 opacity-80' : 'hover:bg-slate-50/80'} ${openingBookId !== null ? 'pointer-events-none' : ''}`}
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 group-hover:text-brand-600 group-hover:border-brand-200 group-hover:bg-brand-50/50 transition-all">
-                      {openingBookId === book.id ? (
-                        <div className="w-4 h-4 border-2 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
-                      ) : (
-                        <FolderOpen className="h-4 w-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-slate-800 truncate">
-                        {book.title}
-                        {openingBookId === book.id && <span className="ml-2 text-[10px] text-brand-500 font-normal">Opening...</span>}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">{book.pageCount} pages · {book.stats?.issues || 0} findings · {progress}%</p>
-                    </div>
-                    <span className={`text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border ${
-                      book.status === "done"
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : book.status === "error"
-                          ? "bg-red-50 text-red-700 border-red-200"
-                          : book.status === "context_approval"
-                            ? "bg-brand-50 text-brand-700 border-brand-200"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
-                    }`}>
-                      {book.status === "context_approval" ? "Context Approval" : book.status}
-                    </span>
+          ) : (() => {
+            const filteredBooks = savedBooks.filter((book) => {
+              if (!searchQuery.trim()) return true;
+              const q = searchQuery.toLowerCase();
+              return (
+                (book.title && book.title.toLowerCase().includes(q)) ||
+                (book.originalName && book.originalName.toLowerCase().includes(q))
+              );
+            });
+            const displayedBooks = showAllBooks || searchQuery.trim() ? filteredBooks : filteredBooks.slice(0, 10);
+
+            if (filteredBooks.length === 0) {
+              return (
+                <div className="px-5 py-8 text-center text-sm text-slate-400">
+                  No proofreads match &ldquo;{searchQuery}&rdquo;.
+                </div>
+              );
+            }
+
+            return (
+              <>
+                <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto custom-scrollbar">
+                  {displayedBooks.map((book) => {
+                    const complete = Number(book.progress?.done || 0);
+                    const progress = book.pageCount ? Math.round((complete / book.pageCount) * 100) : 0;
+                    return (
+                      <div 
+                        key={book.id} 
+                        role="button"
+                        tabIndex={0}
+                        onClick={async () => {
+                          if (openingBookId) return;
+                          setOpeningBookId(book.id);
+                          try {
+                            await onOpenSaved?.(book);
+                          } finally {
+                            setOpeningBookId(null);
+                          }
+                        }} 
+                        onKeyDown={async (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            if (openingBookId) return;
+                            setOpeningBookId(book.id);
+                            try {
+                              await onOpenSaved?.(book);
+                            } finally {
+                              setOpeningBookId(null);
+                            }
+                          }
+                        }}
+                        className={`w-full px-5 py-3.5 flex items-center gap-3.5 text-left transition-colors group ${openingBookId === book.id ? 'bg-slate-50 opacity-80' : 'hover:bg-slate-50/80'} ${openingBookId !== null ? 'pointer-events-none' : ''}`}
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 group-hover:text-brand-600 group-hover:border-brand-200 group-hover:bg-brand-50/50 transition-all shrink-0">
+                          {openingBookId === book.id ? (
+                            <div className="w-4 h-4 border-2 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
+                          ) : (
+                            <FolderOpen className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-slate-800 truncate">
+                            {book.title}
+                            {openingBookId === book.id && <span className="ml-2 text-[10px] text-brand-500 font-normal">Opening...</span>}
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">{book.pageCount} pages · {book.stats?.issues || 0} findings · {progress}%</p>
+                        </div>
+                        <span className={`text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border shrink-0 ${
+                          book.status === "done"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : book.status === "error"
+                              ? "bg-red-50 text-red-700 border-red-200"
+                              : book.status === "context_approval"
+                                ? "bg-brand-50 text-brand-700 border-brand-200"
+                                : "bg-amber-50 text-amber-700 border-amber-200"
+                        }`}>
+                          {book.status === "context_approval" ? "Context Approval" : book.status}
+                        </span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setBookToDelete(book);
+                          }}
+                          className="ml-2 p-1.5 rounded-md text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors shrink-0"
+                          title="Delete proofread"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                        <ChevronRight className="h-4 w-4 ml-1 text-slate-300 group-hover:text-brand-500 transition-colors shrink-0" />
+                      </div>
+                    );
+                  })}
+                </div>
+                {filteredBooks.length > 10 && !searchQuery.trim() && (
+                  <div className="px-5 py-2.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between">
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setBookToDelete(book);
-                      }}
-                      className="ml-2 p-1.5 rounded-md text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors"
-                      title="Delete proofread"
+                      type="button"
+                      onClick={() => setShowAllBooks(!showAllBooks)}
+                      className="text-xs font-bold text-brand-600 hover:text-brand-700 transition-colors"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {showAllBooks ? "Show Fewer (Top 10)" : `View All ${filteredBooks.length} Proofreads (+${filteredBooks.length - 10} more)`}
                     </button>
-                    <ChevronRight className="h-4 w-4 ml-1 text-slate-300 group-hover:text-brand-500 transition-colors" />
+                    <span className="text-[11px] text-slate-400">
+                      Showing {displayedBooks.length} of {filteredBooks.length}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                )}
+              </>
+            );
+          })()}
         </section>
+
       </div>
 
       {/* ─── Modal Overlay ─── */}

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     await connectDb();
-    const books = await Book.find().sort({ createdAt: -1 }).limit(100).lean();
+    const books = await Book.find().sort({ createdAt: -1 }).limit(500).lean();
     return NextResponse.json(books.map((book: any) => serializeBook(book)));
   } catch (error) {
     return apiError(error, "Unable to load proofreads");

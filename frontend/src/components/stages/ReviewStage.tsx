@@ -510,6 +510,8 @@ export function ReviewStage({
           
           <div
             ref={pageContainerRef}
+            data-page-container="true"
+            data-page-number={currentPage}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
@@ -527,6 +529,7 @@ export function ReviewStage({
                 <img
                   src={displayedImageUrl}
                   alt={`Page ${currentPage}`}
+                  crossOrigin="anonymous"
                   className="w-full h-full object-contain pointer-events-none select-none"
                   onLoad={(e) => {
                     const img = e.currentTarget;
