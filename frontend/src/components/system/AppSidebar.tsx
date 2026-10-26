@@ -5,7 +5,12 @@ import {
   FileText, Settings, KeyRound,
   ChevronLeft, ChevronRight, X
 } from "lucide-react";
-import { PagesPreview } from "./PagesPreview";
+import dynamic from "next/dynamic";
+
+const PagesPreview = dynamic(
+  () => import("./PagesPreview").then((mod) => mod.PagesPreview),
+  { ssr: false }
+);
 import { AnswerKeyDrawer } from "@/features/answer-key/AnswerKeyDrawer";
 import { ProofreaderIssue } from "@/types/proofreader";
 
@@ -42,13 +47,18 @@ export function AppSidebar({
       <div className="w-16 bg-white border-r border-slate-200 flex flex-col justify-between items-center py-6 shadow-sm z-50 shrink-0">
         <div className="flex flex-col gap-5 items-center">
           {/* Proof Intelligence dock */}
-          <div
+          <button
+            onClick={() => {
+              setSidebarActiveTab("proofreading");
+              setIsSidebarExpanded(false);
+            }}
             id="proof-intelligence-dock"
-            className="relative mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-orange-200 bg-gradient-to-br from-orange-50 to-white shadow-inner"
+            className="relative mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-orange-200 bg-gradient-to-br from-orange-50 to-white shadow-inner cursor-pointer hover:scale-105 transition-transform"
+            title="Return to Proofreading Workspace"
             aria-label="Proof Intelligence home"
           >
             <span className="h-7 w-7 rounded-full border border-orange-100 bg-white/80" />
-          </div>
+          </button>
 
           {/* 1. PDF Pages Preview */}
           <button

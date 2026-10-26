@@ -1643,16 +1643,17 @@ export default function ProofreaderFlow() {
           {sidebarActiveTab === "settings" ? (
             <motion.div
               key="settings"
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="flex-1 p-8 overflow-y-auto max-w-4xl mx-auto space-y-6 custom-scrollbar"
+              initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.25, ease: "easeInOut" }}
+              className="flex-1 w-full mx-auto px-4 xl:px-6 py-4 flex flex-col overflow-y-auto custom-scrollbar relative z-10 min-h-0 min-w-0 max-w-5xl"
             >
               <SettingsView />
             </motion.div>
           ) : (
             <motion.div
               key="proofreader-main"
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
+              transition={{ duration: 0.25, ease: "easeInOut" }}
               className="flex-1 w-full mx-auto px-4 xl:px-6 py-4 flex flex-col overflow-hidden relative z-10 min-h-0 min-w-0 max-w-5xl"
             >
               {/* Premium Stepper Navigation */}

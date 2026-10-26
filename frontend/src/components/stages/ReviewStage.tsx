@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   ZoomIn,
@@ -137,8 +137,8 @@ export function ReviewStage({
   );
 
   // Persistent double-buffered page image display:
-  // Holds the previous page image in view until the incoming image is fully loaded,
-  // preventing any white flash or blank frame during page switches or refresh.
+  // Holds the previous page image in view until the incoming image is fully
+  // loaded, preventing any white flash or blank frame during page switches.
   const [displayedImageUrl, setDisplayedImageUrl] = useState<string | null>(currentImageUrl);
 
   // Eagerly pre-cache adjacent page images in memory (prev, current, next 2)
@@ -156,20 +156,35 @@ export function ReviewStage({
     });
   }, [currentPage, pages, totalPages]);
 
-  // Seamlessly swap to incoming image once loaded
-  useEffect(() => {
+  // Seamlessly swap to the incoming image once loaded. The incoming image's
+  // dimensions are measured in the SAME layout effect as the swap so the canvas
+  // container resizes in one commit instead of two — that two-step (swap the
+  // picture, then resize the box) is what made page switches blink and look
+  // like a UI fault. useLayoutEffect runs before paint, so a cached image swaps
+  // instantly with no intermediate frame.
+  useLayoutEffect(() => {
     if (!currentImageUrl) {
       setDisplayedImageUrl(null);
       return;
     }
+    // Keep the currently displayed image visible while the incoming one loads.
     const img = new Image();
     img.src = currentImageUrl;
-    if (img.complete) {
+    const apply = () => {
+      if (img.naturalWidth && img.naturalHeight) {
+        setPageDims((prev) =>
+          prev && Math.abs(prev.w - img.naturalWidth) < 2 && Math.abs(prev.h - img.naturalHeight) < 2
+            ? prev
+            : { w: img.naturalWidth, h: img.naturalHeight }
+        );
+      }
       setDisplayedImageUrl(currentImageUrl);
+    };
+    if (img.complete && img.naturalWidth) {
+      apply();
     } else {
-      img.onload = () => {
-        setDisplayedImageUrl(currentImageUrl);
-      };
+      img.onload = apply;
+      img.onerror = () => setDisplayedImageUrl(currentImageUrl);
     }
   }, [currentImageUrl]);
 
@@ -515,11 +530,11 @@ export function ReviewStage({
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
-            className="bg-white border border-slate-200 relative select-none shrink-0 shadow-md rounded overflow-hidden"
+            className="bg-white border border-slate-200 relative select-none shrink-0 shadow-md rounded overflow-hidden origin-top-left"
             style={{
               width: `${CANVAS_WIDTH}px`,
               height: `${containerHeight}px`,
-              zoom: zoomLevel / 100,
+              transform: `scale(${zoomLevel / 100})`,
               cursor: activeTool !== "select" ? "crosshair" : "default",
             }}
           >
@@ -531,12 +546,6 @@ export function ReviewStage({
                   alt={`Page ${currentPage}`}
                   crossOrigin="anonymous"
                   className="w-full h-full object-contain pointer-events-none select-none"
-                  onLoad={(e) => {
-                    const img = e.currentTarget;
-                    if (img.naturalWidth && img.naturalHeight && (!pageDims || Math.abs(pageDims.w - img.naturalWidth) > 2 || Math.abs(pageDims.h - img.naturalHeight) > 2)) {
-                      setPageDims({ w: img.naturalWidth, h: img.naturalHeight });
-                    }
-                  }}
                 />
               </div>
             ) : fileUrl ? (

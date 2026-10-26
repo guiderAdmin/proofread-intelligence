@@ -3,15 +3,12 @@
 import React from "react";
 import { FileText, AlertCircle } from "lucide-react";
 import { ProofreaderIssue } from "@/types/proofreader";
-import dynamic from "next/dynamic";
+import { Document, Page, pdfjs } from "react-pdf";
 
-// Load react-pdf components dynamically to prevent SSR errors in Next.js
-const Document = dynamic(() => import("react-pdf").then((m) => m.Document), {
-  ssr: false,
-});
-const Page = dynamic(() => import("react-pdf").then((m) => m.Page), {
-  ssr: false,
-});
+// Configure PDFjs worker safely at module level if on browser
+if (typeof window !== "undefined") {
+  pdfjs.GlobalWorkerOptions.workerSrc = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/pdf.worker.min.js";
+}
 
 // Lazy loader to prevent rendering 200+ canvases at once
 function LazyPageWrapper({ children }: { children: React.ReactNode }) {
@@ -64,14 +61,6 @@ export function PagesPreview({
 }: PagesPreviewProps) {
   const [fileUrl, setFileUrl] = React.useState<string | null>(null);
   const [detectedPages, setDetectedPages] = React.useState<number | null>(null);
-
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      import("react-pdf").then(({ pdfjs }) => {
-        pdfjs.GlobalWorkerOptions.workerSrc = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/pdf.worker.min.js";
-      });
-    }
-  }, []);
 
   React.useEffect(() => {
     if (selectedFile?.rawFile) {
