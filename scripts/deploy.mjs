@@ -3,6 +3,12 @@ import { execSync, spawnSync } from "node:child_process";
 import https from "node:https";
 import http from "node:http";
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, "..");
+const FRONTEND_DIR = path.join(ROOT_DIR, "frontend");
 
 const CONFIG = {
   host: process.env.DEPLOY_HOST || "192.168.1.100",
@@ -60,7 +66,7 @@ function logError(message) {
 
 function runLocal(command, options = {}) {
   try {
-    return execSync(command, { encoding: "utf8", stdio: options.stdio || "pipe", ...options }).trim();
+    return execSync(command, { encoding: "utf8", stdio: options.stdio || "pipe", cwd: ROOT_DIR, ...options }).trim();
   } catch (error) {
     if (options.ignoreError) return null;
     throw error;
@@ -128,7 +134,7 @@ async function main() {
   if (!skipSmoke) {
     logStep(0, "Running Pre-Flight Production Smoke Test");
     console.log("Validating base-path routing, upload streaming, and asset reachability...");
-    const smoke = spawnSync("node", ["scripts/smoke-prod.mjs"], { cwd: "frontend", stdio: "inherit" });
+    const smoke = spawnSync("node", ["scripts/smoke-prod.mjs"], { cwd: FRONTEND_DIR, stdio: "inherit" });
     if (smoke.status !== 0) {
       logError("Production smoke test failed! Deployment blocked to protect production.");
       process.exit(1);
@@ -174,11 +180,13 @@ async function main() {
 
   // Step 2: Sync SSL Certificates if present
   logStep(2, "Verifying SSL Certificates");
-  if (fs.existsSync("certs/cert.pem") && fs.existsSync("certs/key.pem")) {
+  const certPath = path.join(ROOT_DIR, "certs/cert.pem");
+  const keyPath = path.join(ROOT_DIR, "certs/key.pem");
+  if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
     console.log("Found local SSL certificates in ./certs.");
     console.log(`Syncing certificates to ${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs...`);
     spawnSync("ssh", [`${CONFIG.user}@${CONFIG.host}`, `mkdir -p "${CONFIG.remotePath}/certs"`], { stdio: "inherit" });
-    spawnSync("scp", ["-q", "certs/cert.pem", "certs/key.pem", `${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs/`], { stdio: "inherit" });
+    spawnSync("scp", ["-q", certPath, keyPath, `${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs/`], { stdio: "inherit" });
     logSuccess("SSL certificates synchronized to remote server.");
   } else {
     logWarning("No SSL certificates found in ./certs. Run 'mkcert' to generate them.");
