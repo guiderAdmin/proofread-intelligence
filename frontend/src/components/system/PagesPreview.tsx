@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { FileText, AlertCircle } from "lucide-react";
-import { ProofreaderIssue } from "@/types/proofreader";
+import { FileText, AlertCircle, ChevronLeft } from "lucide-react";
+import { ProofreaderIssue, ProofreaderPageData } from "@/types/proofreader";
 import { Document, Page, pdfjs } from "react-pdf";
 
 // Configure PDFjs worker safely at module level if on browser
@@ -23,7 +23,7 @@ function LazyPageWrapper({ children }: { children: React.ReactNode }) {
           observer.disconnect(); // Once visible, keep it rendered
         }
       },
-      { rootMargin: "400px" } // Load a bit ahead of scroll
+      { rootMargin: "300px" } // Load a bit ahead of scroll
     );
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
@@ -32,8 +32,10 @@ function LazyPageWrapper({ children }: { children: React.ReactNode }) {
   return (
     <div ref={ref} className="w-full h-full flex items-center justify-center relative">
       {isVisible ? children : (
-        <div className="w-full h-full bg-slate-50 flex items-center justify-center animate-pulse">
-          <div className="text-[9px] font-bold text-slate-300">LOADING</div>
+        <div className="w-full h-full bg-slate-50 flex flex-col items-center justify-center p-2 animate-pulse">
+          <div className="w-3/4 h-2 bg-slate-200 rounded mb-1.5" />
+          <div className="w-1/2 h-1.5 bg-slate-200 rounded mb-1" />
+          <div className="w-2/3 h-1.5 bg-slate-200 rounded" />
         </div>
       )}
     </div>
@@ -48,6 +50,10 @@ interface PagesPreviewProps {
   stage: string;
   setStage: (stage: any) => void;
   selectedFile: any;
+  pages?: ProofreaderPageData[];
+  isOpen?: boolean;
+  scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
+  onClose?: () => void;
 }
 
 export function PagesPreview({
@@ -58,9 +64,15 @@ export function PagesPreview({
   stage,
   setStage,
   selectedFile,
+  pages = [],
+  isOpen,
+  scrollContainerRef,
+  onClose,
 }: PagesPreviewProps) {
   const [fileUrl, setFileUrl] = React.useState<string | null>(null);
   const [detectedPages, setDetectedPages] = React.useState<number | null>(null);
+  const isInitialScrollRef = React.useRef(true);
+  const prevIsOpenRef = React.useRef(isOpen);
 
   React.useEffect(() => {
     if (selectedFile?.rawFile) {
@@ -75,6 +87,30 @@ export function PagesPreview({
       setDetectedPages(null);
     }
   }, [selectedFile?.rawFile]);
+
+  // Premium scroll behavior:
+  // When opening the drawer, instantly center the active page (zero flash of page 1, zero whiz down).
+  // When already open and navigating, gently smooth-scroll into view.
+  React.useLayoutEffect(() => {
+    const justOpened = Boolean(isOpen && !prevIsOpenRef.current);
+    prevIsOpenRef.current = isOpen;
+
+    if (isOpen === false) return;
+
+    const el = document.getElementById(`preview-thumb-${currentPage}`);
+    if (el) {
+      if (isInitialScrollRef.current || justOpened) {
+        if (scrollContainerRef?.current) {
+          scrollContainerRef.current.scrollTop = Math.max(0, el.offsetTop - 120);
+        } else {
+          el.scrollIntoView({ behavior: "instant" as ScrollBehavior, block: "center" });
+        }
+        isInitialScrollRef.current = false;
+      } else {
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+  }, [currentPage, isOpen, detectedPages, scrollContainerRef]);
 
   const handleDocumentLoadSuccess = ({ numPages }: { numPages: number }) => {
     setDetectedPages(numPages);
@@ -95,43 +131,57 @@ export function PagesPreview({
   }
 
   // Dynamically resolve pageCount based on loaded PDF pages, DB totalPages, or default to 1 skeleton while loading
-  const pageCount = detectedPages || totalPages || 1;
+  const pageCount = detectedPages || totalPages || (pages.length > 0 ? pages.length : 1);
 
   const renderPageButtons = () => {
     return Array.from({ length: pageCount }, (_, i) => i + 1).map((pageNo) => {
       const isActivePage = currentPage === pageNo && stage === "review";
       const pageIssues = issues.filter((i) => (i.page ?? i.pageIndex) === pageNo && !i.resolved && !i.ignored);
+      const pData = pages.find((p) => (p.page_number ?? (p as any).pageNumber) === pageNo);
+      const pageImageUrl = pData?.image_url || (pData as any)?.imageUrl;
 
       return (
         <button
           key={pageNo}
+          id={`preview-thumb-${pageNo}`}
           onClick={() => {
             setCurrentPage(pageNo);
             setStage("review");
           }}
-          className={`relative w-full flex flex-col items-center group transition-all duration-150 ${
+          className={`relative w-full flex flex-col items-center group transition-all duration-150 cursor-pointer ${
             isActivePage ? "scale-[1.02]" : "hover:scale-[1.01]"
           }`}
         >
-          {/* Page thumbnail — A4 aspect ratio (roughly 3:4) */}
+          {/* Page thumbnail — A4 aspect ratio (roughly 1 / 1.414) */}
           <div
-            className={`w-full rounded-lg border-2 overflow-hidden bg-slate-50 transition-all duration-150 relative ${
+            className={`w-full rounded-2xl overflow-hidden bg-white transition-all duration-150 relative flex items-center justify-center p-1.5 ${
               isActivePage
-                ? "border-brand-500 shadow-md shadow-brand-500/20"
-                : "border-slate-200 hover:border-slate-400 shadow-sm"
-            } flex items-center justify-center`}
-            style={{ aspectRatio: "3 / 4" }}
+                ? "border-2 border-orange-500 shadow-sm ring-2 ring-orange-500/10"
+                : "border border-slate-200/90 hover:border-slate-300 shadow-2xs"
+            }`}
+            style={{ aspectRatio: "1 / 1.414" }}
           >
-            {fileUrl ? (
-              <div className="w-full h-full flex items-center justify-center overflow-hidden bg-white pointer-events-none">
+            {pageImageUrl ? (
+              <LazyPageWrapper>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={pageImageUrl}
+                  alt={`Page ${pageNo}`}
+                  loading="lazy"
+                  crossOrigin="anonymous"
+                  className="w-full h-full object-contain pointer-events-none select-none rounded-xl bg-white"
+                />
+              </LazyPageWrapper>
+            ) : fileUrl ? (
+              <div className="w-full h-full flex items-center justify-center overflow-hidden bg-white pointer-events-none rounded-xl">
                 <LazyPageWrapper>
                   <Page
                     pageNumber={pageNo}
-                    width={180}
+                    width={220}
                     renderTextLayer={false}
                     renderAnnotationLayer={false}
                     loading={
-                      <div className="w-full h-full bg-white p-3 flex flex-col gap-1.5 animate-pulse">
+                      <div className="w-full h-full bg-slate-50 p-3 flex flex-col gap-1.5 animate-pulse">
                         <div className="h-2 rounded-full w-3/4 bg-slate-200" />
                         {Array.from({ length: 6 }).map((_, li) => (
                           <div
@@ -146,38 +196,40 @@ export function PagesPreview({
                 </LazyPageWrapper>
               </div>
             ) : (
-              /* Simulated page content lines fallback */
-              <div className="w-full h-full bg-white p-3 flex flex-col gap-1.5">
-                {/* Title line */}
-                <div className={`h-2 rounded-full w-3/4 ${isActivePage ? "bg-brand-200" : "bg-slate-200"}`} />
-                {/* Content lines */}
+              <div className="w-full h-full bg-white p-3 flex flex-col gap-1.5 rounded-xl">
+                <div className={`h-2 rounded-full w-3/4 ${isActivePage ? "bg-orange-200" : "bg-slate-200"}`} />
                 {Array.from({ length: 8 }).map((_, li) => (
                   <div
                     key={li}
-                    className={`h-1.5 rounded-full ${isActivePage ? "bg-brand-100" : "bg-slate-100"}`}
+                    className={`h-1.5 rounded-full ${isActivePage ? "bg-orange-100" : "bg-slate-100"}`}
                     style={{ width: `${60 + Math.sin(li * 1.7) * 30}%` }}
                   />
                 ))}
               </div>
             )}
 
-            {/* Issue overlay badge */}
+            {/* Red Alert Badge with Issue Count on bottom-right matching screenshot */}
             {pageIssues.length > 0 && (
-              <div className="absolute top-2 right-2 flex items-center gap-1 bg-red-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-sm z-30">
-                <AlertCircle className="h-2.5 w-2.5" />
-                {pageIssues.length}
+              <div
+                className="absolute bottom-2.5 right-2.5 flex items-center gap-1 bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-sm z-30 animate-in fade-in"
+                title={`${pageIssues.length} open alert${pageIssues.length > 1 ? "s" : ""} on page ${pageNo}`}
+              >
+                <AlertCircle className="h-3 w-3 stroke-[2.5]" />
+                <span>{pageIssues.length}</span>
               </div>
             )}
           </div>
 
-          {/* Page label */}
-          <span
-            className={`mt-1.5 text-[10px] font-bold tracking-wide transition-colors ${
-              isActivePage ? "text-brand-600" : "text-slate-400 group-hover:text-slate-600"
-            }`}
-          >
-            Page {pageNo}
-          </span>
+          {/* Centered Page label below thumbnail matching screenshot */}
+          <div className="mt-2 text-center w-full">
+            <span
+              className={`text-xs font-bold tracking-tight transition-colors ${
+                isActivePage ? "text-orange-600 font-extrabold" : "text-slate-400 group-hover:text-slate-600"
+              }`}
+            >
+              Page {pageNo}
+            </span>
+          </div>
         </button>
       );
     });
@@ -186,7 +238,7 @@ export function PagesPreview({
   return (
     <div className="flex flex-col gap-3 pb-4">
       {fileUrl ? (
-        <Document file={fileUrl} onLoadSuccess={handleDocumentLoadSuccess} loading={<div className="text-[10px] text-slate-400 text-center py-4">Loading Document...</div>}>
+        <Document file={fileUrl} onLoadSuccess={handleDocumentLoadSuccess} loading={<div className="text-[10px] text-slate-400 text-center py-4">Loading preview...</div>}>
           {renderPageButtons()}
         </Document>
       ) : (

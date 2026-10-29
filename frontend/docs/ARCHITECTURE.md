@@ -35,7 +35,7 @@ OCR uses a separate lossless render at a requested 300 DPI, capped at 3200 pixel
 - Uploaded assets and rendered page images are stored on the persistent local filesystem (`/app/.data/uploads`) and served locally via `/api/local-image` and `/api/books/[id]/file`.
 - Storage cleanup removes book assets when a proofread is deleted.
 
-The existing `feature/chapter-proofreader` preparation and cached chapter context remain active. Page findings retain chapter keys and context versions while reconciliation preserves earlier findings and human decisions.
+The existing `feature/chapter-context` preparation and cached chapter context remain active. Page findings retain chapter keys and context versions while reconciliation preserves earlier findings and human decisions.
 
 ## Model request cost policy
 

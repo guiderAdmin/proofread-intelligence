@@ -50,30 +50,18 @@ export function findInWords(
   }));
   const literalOnly = requiresLiteralMatch(searchText, suggestedText);
   const caseMatches = findTextMatches(normalized, searchText, { caseSensitive: true, literalOnly });
-  const matches = caseMatches.length || literalOnly ? caseMatches : findTextMatches(normalized, searchText, { allowFuzzy: true });
+  let matches = caseMatches.length || literalOnly ? caseMatches : findTextMatches(normalized, searchText, { allowFuzzy: true });
+  if (!matches.length && !literalOnly) {
+    const tokens = tokenize(searchText);
+    if (tokens.length >= 4) {
+      const headQuote = tokens.slice(0, Math.min(5, tokens.length)).join(" ");
+      const headMatches = findTextMatches(normalized, headQuote, { allowFuzzy: true });
+      if (headMatches.length) matches = headMatches;
+    }
+  }
   const exact = matches.filter((match) => match.exact);
   const candidates = exact.length ? exact : matches;
-  if (!candidates.length) {
-    if (hint && Number.isFinite(hint.x) && Number.isFinite(hint.y) && hint.w > 0 && hint.h > 0) {
-      const hintXmin = hint.x * 10;
-      const hintYmin = hint.y * 10;
-      const hintXmax = (hint.x + hint.w) * 10;
-      const hintYmax = (hint.y + hint.h) * 10;
-      const overlapping = normalized.filter((w) => 
-        w.x < hintXmax + 25 && w.x + w.width > hintXmin - 25 &&
-        w.y < hintYmax + 15 && w.y + w.height > hintYmin - 15
-      );
-      if (overlapping.length > 0) {
-        const xmin = Math.min(...overlapping.map((w) => w.x));
-        const ymin = Math.min(...overlapping.map((w) => w.y));
-        const xmax = Math.max(...overlapping.map((w) => w.x + w.width));
-        const ymax = Math.max(...overlapping.map((w) => w.y + w.height));
-        return { x: xmin / 10, y: ymin / 10, w: (xmax - xmin) / 10, h: (ymax - ymin) / 10 };
-      }
-      return hint;
-    }
-    return null;
-  }
+  if (!candidates.length || (!hint && candidates.length > 1)) return null;
   if (hint) candidates.sort((a, b) => {
     const distance = (match: typeof a) => Math.hypot((match.box.xmin + match.box.xmax) / 20 - hint.x - hint.w / 2,
       (match.box.ymin + match.box.ymax) / 20 - hint.y - hint.h / 2);
@@ -102,8 +90,25 @@ export async function locateIssuesInPdf<
 >(pdfFile: File, issues: T[]): Promise<T[]> {
   if (!pdfFile || !issues.length) return issues;
 
+  const removeBox = (issue: T): T => {
+    const { bbox: _unverifiedBox, ...withoutBox } = issue;
+    return { ...withoutBox, bboxSource: "unverified" } as T;
+  };
+  const visualTypes = new Set(["image", "alignment", "layout", "typography", "spacing", "overflow"]);
+  const hasValidAiBox = (issue: T): boolean =>
+    (issue.bboxSource === "ai" || issue.bboxSource === "unverified") && Boolean(issue.bbox) &&
+    (issue.bbox as BBox).w > 0 && (issue.bbox as BBox).h > 0 &&
+    (issue.bbox as BBox).x >= 0 && (issue.bbox as BBox).y >= 0 &&
+    (issue.bbox as BBox).x + (issue.bbox as BBox).w <= 100 && (issue.bbox as BBox).y + (issue.bbox as BBox).h <= 100 &&
+    !((issue.bbox as BBox).w >= 75 && (issue.bbox as BBox).h >= 75);
   const keepOrRemoveUnverified = (issue: T): T => {
-    return issue;
+    const textualTypography = String(issue.type || "").toLowerCase() === "typography" && Boolean(issue.originalText?.trim());
+    if (issue.bboxSource !== "unverified" && !textualTypography && visualTypes.has(String(issue.type || "").toLowerCase())) return issue;
+    if (issue.bboxSource === "pdf_text" || issue.bboxSource === "ocr_text") return issue;
+    // Gemini/AI rectangles are valid fallbacks — keep them so the canvas can
+    // still mark the finding instead of showing "coordinates pending".
+    if (hasValidAiBox(issue)) return { ...issue, bboxSource: "ai" };
+    return removeBox(issue);
   };
 
   let pdf: { destroy: () => Promise<void> } | undefined;
@@ -170,7 +175,11 @@ export async function locateIssuesInPdf<
 
         const bbox = findInWords(p.words, p.pageWidth, p.pageHeight, text, issue.bbox, issue.suggestedText);
         if (bbox) return { ...issue, bbox, bboxSource: "pdf_text" };
-        return issue;
+        if (p.words.length && requiresLiteralMatch(text, issue.suggestedText)) return removeBox(issue);
+
+        // Gemini rectangles are valid fallbacks for visual findings, but they
+        // must not masquerade as exact evidence for quoted text.
+        return keepOrRemoveUnverified(issue);
       })
     );
 

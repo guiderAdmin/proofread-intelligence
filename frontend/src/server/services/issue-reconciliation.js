@@ -78,6 +78,8 @@ export function mergeDetectedIssues(...groups) {
       if (measured && !["pdf_text", "ocr_text"].includes(existing.boxSource)) {
         result[index] = { ...existing, box: issue.box, boxSource: issue.boxSource,
           textStart: issue.textStart, textEnd: issue.textEnd };
+      } else if (!existing.box && issue.box && issue.boxSource === "ai") {
+        result[index] = { ...existing, box: issue.box, boxSource: issue.boxSource };
       }
     }
   }

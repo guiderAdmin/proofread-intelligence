@@ -5,7 +5,7 @@ import { ensureLocalPdf } from "../../../src/server/services/queue.js";
 import { withPdf, extractPageEvidence, snapIssuesToLayout, hasSubstantialNativeEvidence } from "../../../src/server/services/pdf.js";
 import { commitReconciledAnalysis, mergeDetectedIssues, sameIssueOccurrence } from "../../../src/server/services/issue-reconciliation.js";
 import { getPageContextFromStructure } from "../../../src/server/services/structure.js";
-import { getChapterContextForAnalysis } from "../../chapter-proofreader/server/service.js";
+import { getChapterContextForAnalysis } from "../../chapter-context/server/service.js";
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import Book from "@/server/models/Book.js";
@@ -13,9 +13,144 @@ import Page from "@/server/models/Page.js";
 import { connectDb } from "@/server/db.js";
 import { assertSameOrigin, apiError, HttpError, readJsonBody, validatePageNumber } from "@/server/http.js";
 import { getClient, resolveModel } from "@/server/services/gemini.js";
+import OpenAI from "openai";
 import { pauseBook, reanalyzePage, resumeBook } from "@/server/services/queue.js";
 import AgentSession from "./AgentSession.js";
 import { compactIssues, retrievePageContext, referencedIssueNumbers, parseCompanionResponse } from "./context.js";
+
+async function getStoredAiConfig(): Promise<any> {
+  try {
+    const SystemSetting = (await import("@/server/models/SystemSetting.js")).default;
+    return await SystemSetting.findOne({ key: "ai_config" }).lean();
+  } catch {
+    return null;
+  }
+}
+
+async function dispatchSageModelCall({
+  book,
+  prompt,
+  capture,
+  schema,
+  isDetailed,
+}: {
+  book: any;
+  prompt: string;
+  capture?: any;
+  schema?: any;
+  isDetailed: boolean;
+}) {
+  const setting = await getStoredAiConfig();
+  let targetModel = String(book?.model || "").trim();
+  let provider = String(book?.aiProvider || "").toLowerCase();
+
+  if (!targetModel || targetModel === "default") {
+    if (setting?.activeModel) targetModel = setting.activeModel;
+    if (!provider && setting?.activeProvider) provider = setting.activeProvider;
+  }
+  if (!targetModel) targetModel = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+
+  const isOpenAi =
+    provider === "openai" ||
+    provider === "custom" ||
+    provider === "openrouter" ||
+    provider === "groq" ||
+    /^(gpt-|o1|o3|chatgpt|deepseek|claude|llama|meta-llama)/i.test(targetModel);
+
+  if (isOpenAi) {
+    let key = book?.customApiKey;
+    let baseUrl = book?.customBaseUrl;
+    if (!key && setting?.keys?.length) {
+      const match = setting.keys.find(
+        (k: any) =>
+          k.enabled &&
+          ((Array.isArray(k.selectedModels) && k.selectedModels.includes(targetModel)) ||
+            k.provider === "openai" ||
+            k.provider === "custom" ||
+            k.provider === "openrouter" ||
+            k.provider === "groq")
+      );
+      if (match?.key) {
+        key = match.key;
+        if (!baseUrl && match.baseUrl) baseUrl = match.baseUrl;
+      }
+    }
+    if (!key && setting?.apiKey) key = setting.apiKey;
+    if (!baseUrl && setting?.baseUrl) baseUrl = setting.baseUrl;
+    if (!key) key = process.env.OPENAI_API_KEY;
+    if (!key) throw new Error(`Please configure an API key for ${targetModel} in Settings`);
+
+    const client = new OpenAI({
+      apiKey: key,
+      baseURL: baseUrl || undefined,
+      timeout: 45000,
+    });
+
+    const messages: any[] = [];
+    if (capture?.data) {
+      messages.push({
+        role: "user",
+        content: [
+          { type: "text", text: prompt },
+          {
+            type: "image_url",
+            image_url: {
+              url: `data:${capture.mimeType || "image/jpeg"};base64,${capture.data}`,
+              detail: "high",
+            },
+          },
+        ],
+      });
+    } else {
+      messages.push({
+        role: "user",
+        content: prompt,
+      });
+    }
+
+    const response = await client.chat.completions.create({
+      model: targetModel,
+      messages,
+      response_format: { type: "json_object" },
+      temperature: 0.2,
+    });
+
+    return {
+      text: response.choices[0]?.message?.content || "",
+      candidates: [{ finishReason: "STOP" }],
+    };
+  } else {
+    let key = book?.customApiKey;
+    if (!key && setting?.keys?.length) {
+      const match = setting.keys.find(
+        (k: any) =>
+          k.enabled &&
+          ((Array.isArray(k.selectedModels) && k.selectedModels.includes(targetModel)) ||
+            k.provider === "google" ||
+            k.provider === "gemini")
+      );
+      if (match?.key) key = match.key;
+    }
+    if (!key && setting?.apiKey) key = setting.apiKey;
+
+    const ai = getClient(key);
+    const contentParts: any[] = [{ text: prompt }];
+    if (capture) contentParts.push({ inlineData: capture });
+
+    const genConfig: any = {
+      maxOutputTokens: isDetailed ? 8192 : 4096,
+      responseMimeType: "application/json",
+      responseSchema: schema,
+      httpOptions: { timeout: 45000, retryOptions: { attempts: 1 } },
+    };
+
+    return await ai.models.generateContent({
+      model: resolveModel(targetModel),
+      contents: [{ role: "user", parts: contentParts }],
+      config: genConfig,
+    });
+  }
+}
 
 function validBookId(value: string) {
   if (!mongoose.isValidObjectId(value)) throw new HttpError(400, "Invalid project id");
@@ -259,38 +394,81 @@ ${recentConversation || "None"}
 
 User question: ${message}`;
 
-    const parts: any[] = [{ text: prompt }];
-    if (capture) parts.push({ inlineData: capture });
-    const ai = getClient();
-    const response = await ai.models.generateContent({
-      model: resolveModel(book.model),
-      contents: [{ role: "user", parts }],
-      config: {
-        maxOutputTokens: isDetailed ? 8192 : 4096,
-        responseMimeType:"application/json",
-        responseSchema:{type:"object",properties:{answer:{type:"string"},observations:{type:"array",items:{type:"object",properties:{
-          quote:{type:"string"},suggestion:{type:"string"},explanation:{type:"string"},type:{type:"string",enum:["spelling","grammar","punctuation","heading","typography","wording","other"]},severity:{type:"string",enum:["critical","major","minor"]}},required:["quote","suggestion","explanation","type","severity"]}}},required:["answer","observations"]},
-        httpOptions:{timeout:45000,retryOptions:{attempts:1}},
+    const schema = {
+      type: "object",
+      properties: {
+        answer: { type: "string" },
+        observations: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              quote: { type: "string" },
+              suggestion: { type: "string" },
+              explanation: { type: "string" },
+              type: {
+                type: "string",
+                enum: ["spelling", "grammar", "punctuation", "heading", "typography", "wording", "other"],
+              },
+              severity: {
+                type: "string",
+                enum: ["critical", "major", "minor"],
+              },
+            },
+            required: ["quote", "suggestion", "explanation", "type", "severity"],
+          },
+        },
       },
+      required: ["answer", "observations"],
+    };
+
+    const response = await dispatchSageModelCall({
+      book,
+      prompt,
+      capture,
+      schema,
+      isDetailed,
     });
-    const parsed=parseCompanionResponse(response);
-    const observations=parsed.observations.filter((item:any)=> item &&
-      ["spelling","grammar","punctuation","heading","typography","wording","other"].includes(item.type) &&
-      ["critical","major","minor"].includes(item.severity) &&
-      ["quote","suggestion","explanation"].every(key=>typeof item[key]==="string" && item[key].length<3000) && item.quote.trim() && item.suggestion.trim() && item.quote!==item.suggestion)
-      .map((item:any)=>({...item,source:"sage",status:"open",boxSource:"unverified",box:{xmin:0,ymin:0,xmax:1000,ymax:1000}}));
-    snapIssuesToLayout(observations,currentPage?.textLayout||[]);
-    const verified=observations.filter((item:any)=>["pdf_text","ocr_text"].includes(item.boxSource));
-    if(verified.length) {
-      const saved=await commitReconciledAnalysis({readCurrent:()=>Page.findOne({bookId,pageNumber}).lean(),detected:verified,markUnseen:false,
-        commit:(latest:any,issues:any)=>Page.findOneAndUpdate({_id:latest._id,issueRevision:latest.issueRevision===undefined?{$exists:false}:latest.issueRevision},{$set:{issues},$inc:{issueRevision:1}},{new:true})});
-      if(!saved)throw new HttpError(404,"That page is no longer available.");
-      findingsUpdated=true;
+
+    const parsed = parseCompanionResponse(response);
+    const observations = parsed.observations.filter((item: any) => item &&
+      ["spelling", "grammar", "punctuation", "heading", "typography", "wording", "other"].includes(item.type) &&
+      ["critical", "major", "minor"].includes(item.severity) &&
+      ["quote", "suggestion", "explanation"].every(key => typeof item[key] === "string" && item[key].length < 3000) && item.quote.trim() && item.suggestion.trim() && item.quote !== item.suggestion)
+      .map((item: any) => ({ ...item, source: "sage", status: "open", boxSource: "unverified" }));
+    snapIssuesToLayout(observations, currentPage?.textLayout || []);
+    const verified = observations.filter((item: any) => ["pdf_text", "ocr_text"].includes(item.boxSource));
+    if (verified.length) {
+      const saved = await commitReconciledAnalysis({
+        readCurrent: () => Page.findOne({ bookId, pageNumber }).lean(),
+        detected: verified,
+        markUnseen: false,
+        commit: (latest: any, issues: any) => Page.findOneAndUpdate(
+          { _id: latest._id, issueRevision: latest.issueRevision === undefined ? { $exists: false } : latest.issueRevision },
+          { $set: { issues }, $inc: { issueRevision: 1 } },
+          { new: true }
+        ),
+      });
+      if (!saved) throw new HttpError(404, "That page is no longer available.");
+      findingsUpdated = true;
     }
-    const answer=clean(parsed.answer,30000)+(verified.length ? `\n\n${verified.length} verified observation(s) were saved to the findings list.`:"");
+    const answer = clean(parsed.answer, 30000) + (verified.length ? `\n\n${verified.length} verified observation(s) were saved to the findings list.` : "");
     await saveExchange(session, message, answer, pageNumber, Boolean(capture));
-    return NextResponse.json({ answer, action: findingsUpdated ? {kind:"findings_updated"}:null });
-  } catch (error) {
+    return NextResponse.json({ answer, action: findingsUpdated ? { kind: "findings_updated" } : null });
+  } catch (error: any) {
+    const msg = String(error?.message || error);
+    if (msg.includes("Assistant response was incomplete") || msg.includes("incomplete") || msg.includes("MAX_TOKENS")) {
+      return NextResponse.json({
+        answer: "The model response was interrupted by its output limit. Saved findings were preserved; please ask a more focused question about this page, or retry.",
+        action: null,
+      });
+    }
+    if (msg.includes("Retryable HTTP Error") || msg.includes("timeout") || msg.includes("Timeout") || msg.includes("DEADLINE_EXCEEDED")) {
+      return NextResponse.json({
+        answer: "The assistant request timed out. Please retry your question.",
+        action: null,
+      });
+    }
     return apiError(error, "Proof Intelligence could not answer");
   }
 }

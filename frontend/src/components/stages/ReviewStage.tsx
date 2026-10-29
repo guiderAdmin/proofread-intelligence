@@ -22,15 +22,15 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ListPlus
+  ListPlus,
+  PanelLeft,
+  AlertCircle
 } from "lucide-react";
 import { ProofreaderIssue, CustomMark, ProofreaderPageData } from "@/types/proofreader";
 import IssueList from "./IssueList";
 import LeaderLine from "./LeaderLine";
 
 import { Document, Page, pdfjs } from "react-pdf";
-
-
 // Configure PDFjs worker for client-side parsing
 if (typeof window !== "undefined") {
   pdfjs.GlobalWorkerOptions.workerSrc = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/pdf.worker.min.js";
@@ -58,6 +58,8 @@ interface ReviewStageProps {
   onNext: () => void;
   isRefiningIssues?: boolean;
   analysisWarnings?: string[];
+  onTogglePreview?: () => void;
+  isPreviewOpen?: boolean;
 }
 
 export function ReviewStage({
@@ -75,6 +77,8 @@ export function ReviewStage({
   onNext,
   isRefiningIssues = false,
   analysisWarnings = [],
+  onTogglePreview,
+  isPreviewOpen = false,
 }: ReviewStageProps) {
   const [activeTool, setActiveTool] = useState<"circle" | "square" | "select">("select");
   const [zoomLevel, setZoomLevel] = useState<number>(100);
@@ -144,7 +148,7 @@ export function ReviewStage({
   // Eagerly pre-cache adjacent page images in memory (prev, current, next 2)
   useEffect(() => {
     if (!pages || pages.length === 0) return;
-    const toPreload = [currentPage - 1, currentPage, currentPage + 1, currentPage + 2];
+    const toPreload = [currentPage - 2, currentPage - 1, currentPage, currentPage + 1, currentPage + 2, currentPage + 3];
     toPreload.forEach((pNum) => {
       if (pNum < 1 || pNum > totalPages) return;
       const pData = pages.find((p) => (p.page_number ?? (p as any).pageNumber) === pNum);
@@ -184,7 +188,10 @@ export function ReviewStage({
       apply();
     } else {
       img.onload = apply;
-      img.onerror = () => setDisplayedImageUrl(currentImageUrl);
+      img.onerror = () => {
+        // Fallback: apply dimension/swap defensively without unmounting
+        apply();
+      };
     }
   }, [currentImageUrl]);
 
@@ -453,16 +460,31 @@ export function ReviewStage({
           color={activeRightTab === "automated" ? "#ef4444" : "#a855f7"} // Red for AI, Purple for Manual
         />
       ) : null}
-      {/* Left Column removed statically. PDF previews now render in the main sidebar. */}
 
       {/* Center PDF Canvas Viewport */}
-      <div className="flex-1 bg-slate-100/40 flex flex-col overflow-hidden relative border-r border-slate-200/60">
+      <div className="flex-1 bg-slate-100/40 flex flex-col overflow-hidden relative border-r border-slate-200/60 min-w-0">
         
         {/* PDF Toolbar — Seamless Top Strip */}
-        <div className="bg-white border-b border-slate-200/80 px-4 flex justify-between items-center shrink-0 z-10 h-12">
-          <div className="flex items-center gap-2.5">
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Annotations:</span>
-            <div className="flex bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/70 gap-0.5">
+        <div className="bg-white border-b border-slate-200/80 px-3 flex justify-between items-center shrink-0 z-10 h-12 min-w-0 overflow-x-auto custom-scrollbar gap-2">
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
+            {/* Left Preview Drawer Toggle Button */}
+            <button
+              onClick={onTogglePreview}
+              title={isPreviewOpen ? "Hide pages preview panel" : "Show pages preview panel"}
+              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 text-[10px] font-bold border cursor-pointer shrink-0 ${
+                isPreviewOpen
+                  ? "bg-brand-50 border-brand-200 text-brand-700 shadow-2xs font-black ring-1 ring-brand-300"
+                  : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 shadow-2xs"
+              }`}
+            >
+              <PanelLeft className="h-3.5 w-3.5" />
+              <span>Pages</span>
+            </button>
+
+            <div className="h-4 w-px bg-slate-200 shrink-0" />
+
+            <span className="text-[9.5px] font-black text-slate-400 uppercase tracking-wider shrink-0 hidden 2xl:inline">Annotations:</span>
+            <div className="flex bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/70 gap-0.5 shrink-0">
               {[
                 { id: "circle", label: "Circle", icon: Circle },
                 { id: "square", label: "Square", icon: Square },
@@ -471,7 +493,7 @@ export function ReviewStage({
                 <button
                   key={tool.id}
                   onClick={() => setActiveTool(tool.id as any)}
-                  className={`px-2.5 py-1 rounded-md transition-all flex items-center gap-1.5 text-[10px] font-bold ${
+                  className={`px-2 py-0.5 rounded-md transition-all flex items-center gap-1 text-[10px] font-bold shrink-0 ${
                     activeTool === tool.id 
                       ? "bg-white text-brand-600 shadow-xs ring-1 ring-slate-200/80 font-black" 
                       : "text-slate-500 hover:text-slate-800 hover:bg-white/60"
@@ -484,20 +506,20 @@ export function ReviewStage({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Zoom Controls */}
-            <div className="flex items-center bg-slate-100/80 border border-slate-200/70 rounded-lg p-0.5">
+            <div className="flex items-center bg-slate-100/80 border border-slate-200/70 rounded-lg p-0.5 shrink-0">
               <button onClick={() => setZoomLevel((z) => Math.max(50, z - 10))} className="p-1 hover:bg-white rounded-md transition-colors text-slate-500 hover:text-slate-800">
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
-              <span className="text-[10px] font-bold text-slate-700 font-mono px-2">{zoomLevel}%</span>
+              <span className="text-[10px] font-bold text-slate-700 font-mono px-1.5">{zoomLevel}%</span>
               <button onClick={() => setZoomLevel((z) => Math.min(150, z + 10))} className="p-1 hover:bg-white rounded-md transition-colors text-slate-500 hover:text-slate-800">
                 <ZoomIn className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {/* Page Navigation */}
-            <div className="flex items-center bg-slate-100/80 border border-slate-200/70 rounded-lg p-0.5">
+            <div className="flex items-center bg-slate-100/80 border border-slate-200/70 rounded-lg p-0.5 shrink-0">
               <button
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage(currentPage - 1)}
@@ -505,7 +527,7 @@ export function ReviewStage({
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="text-[10px] font-bold text-slate-700 font-mono px-2 min-w-[76px] text-center">
+              <span className="text-[10px] font-bold text-slate-700 font-mono px-1.5 min-w-[68px] text-center whitespace-nowrap">
                 Page {currentPage} / {totalPages}
               </span>
               <button
@@ -596,7 +618,9 @@ export function ReviewStage({
               (issue.page ?? issue.pageIndex) === currentPage &&
               issue.bbox &&
               Number.isFinite(issue.bbox.x) && Number.isFinite(issue.bbox.y) &&
-              Number.isFinite(issue.bbox.w) && Number.isFinite(issue.bbox.h)
+              Number.isFinite(issue.bbox.w) && Number.isFinite(issue.bbox.h) &&
+              issue.bbox.w > 0 && issue.bbox.h > 0 &&
+              !(issue.bbox.w >= 75 && issue.bbox.h >= 75)
             ).map((issue) => {
               const isActive = issue.id === activeIssueId;
               const isResolved = issue.resolved;

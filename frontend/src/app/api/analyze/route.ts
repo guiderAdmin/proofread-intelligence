@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const LANGUAGES = new Set(["auto", "english", "hindi", "mixed"]);
+const LANGUAGES = new Set(["auto", "english", "hindi", "sanskrit", "hinglish", "mixed"]);
 const BOOK_TYPES = new Set(["textbook", "workbook", "story", "general"]);
 
 export async function POST(request: NextRequest) {
@@ -26,7 +26,50 @@ export async function POST(request: NextRequest) {
     objectKey = validateUploadKey(body.pdfFilename || body.objectKey || "");
     totalParts = validatePdfParts(body.totalParts ?? 1);
     await connectDb();
-    if (!hasAnyKey()) throw new HttpError(503, "Configure GEMINI_API_KEY before starting an analysis");
+
+    // Check saved system setting for default provider/model/key
+    let systemSetting: any = null;
+    try {
+      const SystemSetting = (await import("@/server/models/SystemSetting.js")).default;
+      systemSetting = await SystemSetting.findOne({ key: "ai_config" }).lean();
+    } catch {}
+
+    const provider = String(
+      body.aiProvider || systemSetting?.activeProvider || systemSetting?.provider || (process.env.OPENAI_API_KEY ? "openai" : "gemini")
+    ).toLowerCase();
+
+    const activeModel = String(
+      body.model || systemSetting?.activeModel || systemSetting?.model || (provider === "openai" ? "gpt-4o" : DEFAULT_MODEL)
+    ).trim();
+
+    let customApiKey = String(body.apiKey || systemSetting?.apiKey || "").trim();
+    let customBaseUrl = String(body.baseUrl || systemSetting?.baseUrl || "").trim();
+
+    const isGoogle = provider === "google" || provider === "gemini" || /gemini|gemma/i.test(activeModel);
+
+    if (!customApiKey && systemSetting?.keys?.length) {
+      const match = systemSetting.keys.find(
+        (k: any) =>
+          k.enabled &&
+          ((Array.isArray(k.selectedModels) && k.selectedModels.includes(activeModel)) ||
+            (isGoogle ? (k.provider === "google" || k.provider === "gemini") : (k.provider !== "google" && k.provider !== "gemini")))
+      );
+      if (match?.key) {
+        customApiKey = match.key;
+        if (!customBaseUrl && match.baseUrl) customBaseUrl = match.baseUrl;
+      }
+    }
+
+    const hasKey = hasAnyKey() || Boolean(customApiKey) || (isGoogle
+      ? Boolean(process.env.GEMINI_API_KEY || systemSetting?.keys?.some((k: any) => k.enabled && (k.provider === "google" || k.provider === "gemini")))
+      : Boolean(process.env.OPENAI_API_KEY || systemSetting?.keys?.some((k: any) => k.enabled && k.provider !== "google" && k.provider !== "gemini")));
+
+    if (!hasKey) {
+      throw new HttpError(
+        503,
+        `Please configure an API key for ${isGoogle ? "Google Gemini" : "OpenAI / ChatGPT"} in Workspace Settings or in your .env file`
+      );
+    }
 
     const originalName = String(body.originalName || objectKey.split("/").pop() || "document.pdf");
     const languageInput = String(body.language || "auto").toLowerCase();
@@ -42,9 +85,12 @@ export async function POST(request: NextRequest) {
       pdfStorageKey: objectKey,
       cloudinaryPdfKey: objectKey, // legacy alias
       pdfParts: totalParts,
-      language: LANGUAGES.has(languageInput) ? languageInput : "auto",
+      language: LANGUAGES.has(languageInput) ? languageInput : (languageInput || "auto"),
       bookType: BOOK_TYPES.has(bookTypeInput) ? bookTypeInput : "textbook",
-      model: resolveModel(body.model || process.env.GEMINI_MODEL || DEFAULT_MODEL),
+      model: activeModel,
+      aiProvider: isGoogle ? "gemini" : provider,
+      customApiKey: customApiKey || undefined,
+      customBaseUrl: customBaseUrl || undefined,
       thinkingLevel: String(body.thinkingLevel || process.env.GEMINI_THINKING_LEVEL || "low"),
       proofreadingInstructions: instructionBrief.text,
       status: body.setupMode ? "setup" : "queued",

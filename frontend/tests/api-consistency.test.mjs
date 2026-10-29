@@ -204,7 +204,7 @@ async function companionFixture({issues=[],layout=[],reply={answer:"Checked the 
     "../../../src/server/services/alphabet-checks.js":{lintAlphabetSteps},
     "../../../src/server/services/unit-label-checks.js":{lintUnitLabels},
     "../../../src/server/services/heading-checks.js":{lintHeadingLayout},"../../../src/server/services/issue-reconciliation.js":reconciliation,
-    "../../../src/server/services/structure.js":{getPageContextFromStructure:()=>({})},"../../chapter-proofreader/server/service.js":{getChapterContextForAnalysis:async()=>({context:"Partial chapter evidence"})},
+    "../../../src/server/services/structure.js":{getPageContextFromStructure:()=>({})},"../../chapter-context/server/service.js":{getChapterContextForAnalysis:async()=>({context:"Partial chapter evidence"})},
     "./context.js":sageContext,"./AgentSession.js":{default:{findOneAndUpdate:async()=>session,updateOne:async(_filter,update)=>{session.messages.push(...update.$push.messages.$each);}}},
   });
   const send=(message,sidebarIssueMap)=>postAgentMessage(new Request("http://localhost/api/agentic-bot",{method:"POST",headers:{origin:"http://localhost"},body:JSON.stringify({bookId,pageNumber:6,message,sidebarIssueMap})}));

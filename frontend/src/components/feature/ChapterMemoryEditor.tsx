@@ -185,7 +185,7 @@ export function ChapterMemoryEditor({ bookId, onClose, onApprove }: ChapterMemor
                 setSaving(false);
               }
             }}
-            disabled={saving || chapters.length === 0 || hasPending}
+            disabled={saving || hasPending}
             className={`px-5 py-2.5 text-white text-sm font-bold rounded-xl flex items-center gap-2 shadow-sm transition-colors ${
               hasPending ? "bg-slate-400 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700"
             }`}

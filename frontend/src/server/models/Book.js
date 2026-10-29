@@ -11,7 +11,6 @@ const bookSchema = new mongoose.Schema(
     pageCount: { type: Number, default: 0 },
     language: {
       type: String,
-      enum: ["auto", "english", "hindi", "mixed"],
       default: "auto",
     },
     bookType: {
@@ -20,6 +19,9 @@ const bookSchema = new mongoose.Schema(
       default: "textbook",
     },
     model: { type: String, default: "gemini-3.6-flash" },
+    aiProvider: { type: String, default: "gemini" },
+    customApiKey: { type: String, default: "" },
+    customBaseUrl: { type: String, default: "" },
     thinkingLevel: { type: String, default: "low" },
     proofreadingInstructions: { type: String, default: "", maxlength: 2000 },
     status: {

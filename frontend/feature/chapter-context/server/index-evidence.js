@@ -90,6 +90,10 @@ export function structureFromEvidence(base, pages, pageCount) {
 }
 
 export function localChapterContext(chapter,pages,pageNumber,maxChars=7000) {
+  const indexed=pages.filter(p=>p.pageNumber>=chapter.startPage && p.pageNumber<=chapter.endPage && (p.evidenceIndexed || String(p.textExtract||"").length>=180));
   const total=chapter.endPage-chapter.startPage+1;
-  return `Chapter: ${chapter.name}; observed PDF pages ${chapter.startPage}-${chapter.endPage}; boundary confidence ${chapter.confidence}.\nThis chapter consists of ${total} pages. Detailed visual verification should be applied page by page.`;
+  const share=Math.max(100,Math.floor((maxChars-400)/Math.max(1,indexed.length)));
+  const selected=[...indexed].sort((a,b)=>Math.abs(a.pageNumber-pageNumber)-Math.abs(b.pageNumber-pageNumber));
+  return `Chapter: ${chapter.name}; observed PDF pages ${chapter.startPage}-${chapter.endPage}; boundary confidence ${chapter.confidence}.\nExtracted evidence covers ${indexed.length}/${total} chapter pages. ${indexed.length<total?"PARTIAL CONTEXT: do not claim every chapter page was examined.":"Every chapter page has extracted evidence; the following bounded excerpts are source facts, not a complete semantic summary."}\n`+
+    selected.map(p=>`[PDF page ${p.pageNumber}] ${String(p.structuredText||p.textExtract||"").slice(0,share)}`).join("\n").slice(0,maxChars-400);
 }

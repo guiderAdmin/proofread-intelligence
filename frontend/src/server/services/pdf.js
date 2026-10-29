@@ -10,7 +10,7 @@ import { clampBox, contentText, layoutTranscript, findTextMatches, textContentWo
 
 
 import path from "path";
-import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
+import { createCanvas, ImageData, GlobalFonts } from "@napi-rs/canvas";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.js";
 import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.js";
 const WorkerMessageHandler =
@@ -18,7 +18,7 @@ const WorkerMessageHandler =
   pdfjsWorker?.default?.WorkerMessageHandler ||
   pdfjsWorker;
 
-// Patch napi-rs/canvas to strip null bytes which cause C++ panics (Convert String to CString failed)
+// Patch napi-rs/canvas to strip null bytes which cause C++ panics and handle out-of-bounds getImageData (e.g. PDF.js SMasks)
 try {
   const dummyCtx = createCanvas(1, 1).getContext("2d");
   const ctxProto = Object.getPrototypeOf(dummyCtx);
@@ -41,6 +41,49 @@ try {
     ctxProto.measureText = function (text) {
       if (typeof text === 'string') text = text.replace(/\0/g, "");
       return originalMeasureText.call(this, text);
+    };
+  }
+  if (ctxProto?.getImageData) {
+    const originalGetImageData = ctxProto.getImageData;
+    ctxProto.getImageData = function (sx, sy, sw, sh) {
+      const width = Math.max(0, Math.floor(sw));
+      const height = Math.max(0, Math.floor(sh));
+      if (width === 0 || height === 0) return new ImageData(width, height);
+
+      const cWidth = this.canvas?.width || 0;
+      const cHeight = this.canvas?.height || 0;
+
+      // When requested rectangle is completely outside canvas bounds, return transparent pixels (HTML5 Canvas spec)
+      if (sx >= cWidth || sy >= cHeight || sx + width <= 0 || sy + height <= 0) {
+        return new ImageData(width, height);
+      }
+
+      try {
+        return originalGetImageData.call(this, sx, sy, width, height);
+      } catch {
+        // Skia readPixels fails on partial out-of-bounds; copy intersection into a blank ImageData
+        const result = new ImageData(width, height);
+        const intersectX1 = Math.max(0, sx);
+        const intersectY1 = Math.max(0, sy);
+        const intersectX2 = Math.min(cWidth, sx + width);
+        const intersectY2 = Math.min(cHeight, sy + height);
+        const iW = intersectX2 - intersectX1;
+        const iH = intersectY2 - intersectY1;
+        if (iW > 0 && iH > 0) {
+          try {
+            const part = originalGetImageData.call(this, intersectX1, intersectY1, iW, iH);
+            const destOffsetX = intersectX1 - sx;
+            const destOffsetY = intersectY1 - sy;
+            for (let row = 0; row < iH; row++) {
+              const srcStart = (row * iW) * 4;
+              const srcEnd = srcStart + iW * 4;
+              const dstStart = ((row + destOffsetY) * width + destOffsetX) * 4;
+              result.data.set(part.data.subarray(srcStart, srcEnd), dstStart);
+            }
+          } catch {}
+        }
+        return result;
+      }
     };
   }
 } catch {}
@@ -242,10 +285,30 @@ function isTextualIssue(issue) {
   return Boolean(issue.quote?.trim()) && !visualIssueTypes.has(issue.type);
 }
 
+export function isLocalizedBox(box) {
+  if (!box || ![box.xmin, box.ymin, box.xmax, box.ymax].every(Number.isFinite)) return false;
+  if (box.xmin < 0 || box.ymin < 0 || box.xmax > 1000 || box.ymax > 1000) return false;
+  if (box.xmax <= box.xmin || box.ymax <= box.ymin) return false;
+  if (box.xmax - box.xmin >= 750 && box.ymax - box.ymin >= 750) return false;
+  if (box.xmin === 0 && box.ymin === 0 && box.xmax >= 900 && box.ymax >= 900) return false;
+  return true;
+}
+
 export function snapIssuesToLayout(issues, layoutItems) {
   if (!Array.isArray(issues)) return;
   if (!layoutItems?.length) {
-    for (const issue of issues) if (isTextualIssue(issue) && !["pdf_text", "ocr_text"].includes(issue.boxSource)) issue.boxSource = "unverified";
+    for (const issue of issues) {
+      if (isTextualIssue(issue) && !["pdf_text", "ocr_text"].includes(issue.boxSource)) {
+        const literalOnly = requiresLiteralMatch(issue.quote, issue.suggestion);
+        const isSingleNumber = /^\d+$/.test(String(issue.quote).trim());
+        if (!literalOnly && !isSingleNumber && isLocalizedBox(issue.box)) {
+          issue.boxSource = "ai";
+        } else {
+          issue.boxSource = "unverified";
+          issue.box = undefined;
+        }
+      }
+    }
     return;
   }
   const words = layoutWords(layoutItems);
@@ -266,28 +329,36 @@ export function snapIssuesToLayout(issues, layoutItems) {
     const caseMatches = findTextMatches(words, issue.quote, { caseSensitive: true, allowNumeric, literalOnly });
     const allMatches = caseMatches.length || literalOnly ? caseMatches : findTextMatches(words, issue.quote, { allowNumeric, allowFuzzy: true });
     const literalMatches = allMatches.filter((match) => match.literalExact);
-    const matches = literalMatches.length ? literalMatches : allMatches;
-    if (!matches.length) {
-      if (issue.box && [issue.box.xmin, issue.box.ymin, issue.box.xmax, issue.box.ymax].every(Number.isFinite) && issue.box.xmax > issue.box.xmin && issue.box.ymax > issue.box.ymin) {
-        const intersectingWords = words.filter(w => 
-          w.x < issue.box.xmax + 25 && w.x + w.width > issue.box.xmin - 25 &&
-          w.y < issue.box.ymax + 15 && w.y + w.height > issue.box.ymin - 15
-        );
-        if (intersectingWords.length > 0) {
-          const xmin = Math.min(...intersectingWords.map(w => w.x));
-          const ymin = Math.min(...intersectingWords.map(w => w.y));
-          const xmax = Math.max(...intersectingWords.map(w => w.x + w.width));
-          const ymax = Math.max(...intersectingWords.map(w => w.y + w.height));
-          const snapped = clampBox({ xmin, ymin, xmax, ymax });
-          if (snapped) {
-            issue.box = snapped;
-            issue.boxSource = "pdf_text";
-            continue;
+    let matches = literalMatches.length ? literalMatches : allMatches;
+
+    // Sub-phrase matching when full quote cannot be found as a single continuous line:
+    if (!matches.length && !literalOnly) {
+      const tokens = tokenizeForLocation(issue.quote);
+      if (tokens.length >= 4) {
+        const headQuote = tokens.slice(0, Math.min(5, tokens.length)).join(" ");
+        const headMatches = findTextMatches(words, headQuote, { allowNumeric, allowFuzzy: true });
+        if (headMatches.length) {
+          if (isLocalizedBox(issue.box)) {
+            const centerX = (issue.box.xmin + issue.box.xmax) / 2;
+            const centerY = (issue.box.ymin + issue.box.ymax) / 2;
+            const nearby = headMatches.filter((m) =>
+              Math.hypot((m.box.xmin + m.box.xmax) / 2 - centerX, (m.box.ymin + m.box.ymax) / 2 - centerY) < 300
+            );
+            if (nearby.length) matches = nearby;
           }
+          if (!matches.length) matches = headMatches;
         }
+      }
+    }
+
+    if (!matches.length) {
+      const isSingleNumber = /^\d+$/.test(String(issue.quote).trim());
+      const canFallbackToAi = !literalOnly && !(isSingleNumber && !allowNumeric) && isLocalizedBox(issue.box);
+      if (canFallbackToAi) {
         issue.boxSource = "ai";
       } else if (!["pdf_text", "ocr_text"].includes(issue.boxSource)) {
         issue.boxSource = "unverified";
+        issue.box = undefined;
       }
       continue;
     }
@@ -297,7 +368,10 @@ export function snapIssuesToLayout(issues, layoutItems) {
     if (hasOffset && !best) {
       // A deterministic occurrence offset is authoritative. Do not silently
       // move its finding onto a different repeated phrase.
-      if (!["pdf_text", "ocr_text"].includes(issue.boxSource)) issue.boxSource = "unverified";
+      if (!["pdf_text", "ocr_text"].includes(issue.boxSource)) {
+        issue.boxSource = "unverified";
+        issue.box = undefined;
+      }
       continue;
     }
     const hintArea = issue.box ? (issue.box.xmax-issue.box.xmin)*(issue.box.ymax-issue.box.ymin) : Infinity;
@@ -308,12 +382,17 @@ export function snapIssuesToLayout(issues, layoutItems) {
     }
     if (!best && matches.length > 1 && !canRepeatCorrection(issue)) {
       issue.boxSource = "unverified";
+      issue.box = undefined;
       continue;
     }
     if (signedNumber && best && !hasOffset && matches.length > 1) {
       const centerX=(issue.box.xmin+issue.box.xmax)/2,centerY=(issue.box.ymin+issue.box.ymax)/2;
       const distances=matches.map(match=>Math.hypot((match.box.xmin+match.box.xmax)/2-centerX,(match.box.ymin+match.box.ymax)/2-centerY)).sort((a,b)=>a-b);
-      if(distances[0]>80 || distances[1]-distances[0]<20) {issue.boxSource="unverified";continue;}
+      if(distances[0]>80 || distances[1]-distances[0]<20) {
+        issue.boxSource="unverified";
+        issue.box = undefined;
+        continue;
+      }
     }
     best ||= matches[0];
     const applyMatch = (target, match) => {
@@ -336,6 +415,16 @@ export function snapIssuesToLayout(issues, layoutItems) {
     }
   }
   issues.push(...additions);
+  for (const issue of issues) {
+    if (issue.box) {
+      const w = issue.box.xmax - issue.box.xmin;
+      const h = issue.box.ymax - issue.box.ymin;
+      if ((w >= 750 && h >= 750) || (issue.box.xmin === 0 && issue.box.ymin === 0 && issue.box.xmax >= 900 && issue.box.ymax >= 900)) {
+        issue.box = undefined;
+        issue.boxSource = "unverified";
+      }
+    }
+  }
 }
 
 /** Parse Tesseract's word-level TSV using the actual rendered image size. */
@@ -437,23 +526,54 @@ export async function extractPageEvidence(doc, pageNumber, options = {}) {
 
 /** Supplement diagram/raster text only when a textual finding lacks a match. */
 export async function groundPageIssues(doc, pageNumber, issues, layoutItems, options = {}) {
-  const hintSources = new Map(issues.map((issue) => [issue, issue.boxSource]));
+  const originalAiBoxes = new Map(issues.map((issue) => [issue, {
+    box: issue.box ? { ...issue.box } : undefined,
+    boxSource: issue.boxSource,
+  }]));
   snapIssuesToLayout(issues, layoutItems);
   const textual = issues.filter((issue) => isTextualIssue(issue) && tokenizeForLocation(issue.quote).length);
   const unmatched = textual.filter((issue) => !["pdf_text", "ocr_text"].includes(issue.boxSource));
-  if (!unmatched.length || layoutItems.some((item) => item.source === "ocr_text")) return "";
+  if (!unmatched.length || layoutItems.some((item) => item.source === "ocr_text")) {
+    for (const issue of unmatched) {
+      const orig = originalAiBoxes.get(issue);
+      const literalOnly = requiresLiteralMatch(issue.quote, issue.suggestion);
+      const isSingleNumber = /^\d+$/.test(String(issue.quote).trim());
+      const canFallbackToAi = !literalOnly && !isSingleNumber && isLocalizedBox(orig?.box);
+      if (canFallbackToAi && !issue.box) {
+        issue.box = orig.box;
+        issue.boxSource = "ai";
+      }
+    }
+    return "";
+  }
   const ocr = await extractOcrEvidence(doc, pageNumber, options);
   if (ocr.layoutItems.length) {
     // Supplemental OCR uses a separate offset range from the native layer.
     const baseOffset = Math.max(0, ...layoutItems.map((item) => item.textEnd || 0)) + 1;
     const items = ocr.layoutItems.map((item) => ({ ...item, textStart: item.textStart + baseOffset, textEnd: item.textEnd + baseOffset }));
-    // Native lookup failure removes verification, but the model hint is still
-    // useful for disambiguating an OCR occurrence, never as OCR evidence.
-    for (const issue of unmatched) if (hintSources.get(issue) === "ai") issue.boxSource = "ai";
+    for (const issue of unmatched) {
+      const orig = originalAiBoxes.get(issue);
+      if (orig?.boxSource === "ai") {
+        issue.boxSource = "ai";
+        if (!issue.box && orig.box && isLocalizedBox(orig.box)) issue.box = orig.box;
+      }
+    }
     snapIssuesToLayout(unmatched, items);
     layoutItems.push(...items);
     // snap may append repeated occurrences to the subset.
     for (const issue of unmatched) if (!issues.includes(issue)) issues.push(issue);
+  }
+  for (const issue of textual) {
+    if (!["pdf_text", "ocr_text"].includes(issue.boxSource)) {
+      const orig = originalAiBoxes.get(issue);
+      const literalOnly = requiresLiteralMatch(issue.quote, issue.suggestion);
+      const isSingleNumber = /^\d+$/.test(String(issue.quote).trim());
+      const canFallbackToAi = !literalOnly && !isSingleNumber && isLocalizedBox(orig?.box);
+      if (canFallbackToAi && !issue.box) {
+        issue.box = orig.box;
+        issue.boxSource = "ai";
+      }
+    }
   }
   return ocr.warning;
 }

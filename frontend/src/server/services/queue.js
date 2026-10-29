@@ -21,7 +21,7 @@ import {
   getChapterForPage,
   refreshEvidenceIndex,
   buildAllChapterContexts,
-} from "../../../feature/chapter-proofreader/index.js";
+} from "../../../feature/chapter-context/index.js";
 import { uploadPageImage, deleteAllPageImages, deleteUploadObject, downloadPdfObject, tempPdfPath, deleteBookStorage, bookPdfPath, cleanOrphanStagingFiles } from "../storage.js";
 import { HttpError } from "../validation.js";
 import { commitReconciledAnalysis, mergeDetectedIssues } from "./issue-reconciliation.js";
@@ -279,26 +279,44 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
   emit(book._id, "page", { page: serializePage(pageDoc) });
   await refreshBookStats(book._id);
 
-  if (!pageDoc.evidencePrepared) {
-    const saved=await prepareEvidencePage(pageDoc,book,{deadlineAt});
-    if(saved) {
-      emit(book._id,"page",{page:serializePage(saved)});
-      // Automated chapter indexing has been disabled; relying on manual contexts.
-      await refreshBookStats(book._id);
-    }
-    return;
-  }
-
   // Ensure PDF is available locally
   const pdfPath = await ensureLocalPdf(book);
 
   const scale = Number(process.env.RENDER_SCALE || 1.15);
-  console.log(`[page ${pageDoc.pageNumber}] rendering`);
-  let layoutItems = [];
+  console.log(`[page ${pageDoc.pageNumber}] processing (one-pass)`);
+  let layoutItems = pageDoc.textLayout || [];
   let pdfBytes = null;
   let imageBytes;
-  let pageEvidence;
-  const analysisWarnings = [];
+  let pageEvidence = {
+    text: pageDoc.textExtract || "",
+    structuredText: pageDoc.structuredText || pageDoc.textExtract || "",
+    layoutItems: pageDoc.textLayout || [],
+    uncertainWords: pageDoc.uncertainWords || [],
+    warning: pageDoc.evidenceWarning || "",
+    source: pageDoc.textLayout?.some((item) => item.source === "ocr_text") ? "ocr_text" : "pdf_text",
+  };
+  const analysisWarnings = pageDoc.evidenceWarning ? [pageDoc.evidenceWarning] : [];
+
+  // One-pass: Extract text and layout evidence on-demand if not already prepared
+  if (!pageDoc.evidencePrepared) {
+    try {
+      console.log(`[page ${pageDoc.pageNumber}] extracting text/layout evidence`);
+      const extracted = await withPdf(pdfPath, (doc) =>
+        extractPageEvidence(doc, pageDoc.pageNumber, { language: book.language, deadlineAt })
+      );
+      pageEvidence = extracted;
+      pageDoc.textExtract = extracted.text || "";
+      pageDoc.structuredText = extracted.structuredText || extracted.text || "";
+      pageDoc.textLayout = extracted.layoutItems || [];
+      pageDoc.uncertainWords = extracted.uncertainWords || [];
+      pageDoc.evidencePrepared = true;
+      layoutItems = extracted.layoutItems || [];
+      if (extracted.warning) analysisWarnings.push(extracted.warning);
+    } catch (err) {
+      console.warn(`[page ${pageDoc.pageNumber}] text extraction warning:`, err?.message);
+      pageDoc.evidencePrepared = true;
+    }
+  }
 
   // Render to a unique temp path so parallel pages don't collide
   const tempImagePath = path.join(os.tmpdir(), `proofdesk_${book._id}_page_${pageDoc.pageNumber}_${pageDoc.analysisRunId}.jpg`);
@@ -306,16 +324,9 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
   let imageUrl;
   try {
     await withPdf(pdfPath, async (doc) => {
-      const evidence = {text:pageDoc.textExtract||"",structuredText:pageDoc.structuredText||pageDoc.textExtract||"",
-        layoutItems:pageDoc.textLayout||[],uncertainWords:pageDoc.uncertainWords||[],warning:pageDoc.evidenceWarning||"",
-        source:pageDoc.textLayout?.some(item=>item.source==="ocr_text")?"ocr_text":"pdf_text"};
-      pageEvidence = evidence;
-      pageDoc.textExtract = evidence.text;
-      layoutItems = evidence.layoutItems;
-      if (evidence.warning) analysisWarnings.push(evidence.warning);
       const pageViewport = (await doc.getPage(pageDoc.pageNumber)).getViewport({ scale: 1 });
-      const fullPageScale = Math.min(2000 / Math.max(pageViewport.width, pageViewport.height), Math.max(scale, 1600 / Math.max(pageViewport.width, pageViewport.height)));
-      await renderPageJpeg(doc, pageDoc.pageNumber, tempImagePath, fullPageScale, {maxSide:2000,quality:80});
+      const fullPageScale = Math.min(2200 / Math.max(pageViewport.width, pageViewport.height), Math.max(scale, 1800 / Math.max(pageViewport.width, pageViewport.height)));
+      await renderPageJpeg(doc, pageDoc.pageNumber, tempImagePath, fullPageScale, {maxSide:2200,quality:85});
     });
     if(pageEvidence.source!=="ocr_text" && (await fs.stat(pdfPath)).size<=32*1024*1024)
       pdfBytes = await extractSinglePagePdf(pdfPath, pageDoc.pageNumber);
@@ -350,7 +361,7 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
     readCurrent: () => Page.findOne(claimFilter).lean(), detected: verifiedDeterministicIssues, markUnseen: false,
     commit: (latest, issues) => Page.findOneAndUpdate({ ...claimFilter, updatedAt: latest.updatedAt,
       issueRevision: latest.issueRevision === undefined ? { $exists: false } : latest.issueRevision },
-      { $set: { textExtract: pageDoc.textExtract, structuredText:pageEvidence.structuredText||pageDoc.textExtract, textLayout:layoutItems,uncertainWords:pageEvidence.uncertainWords||[],evidenceIndexed:Boolean(layoutItems.length),imagePath: imageUrl, analysisWarnings, issues, coverage:{complete:false,passes:0} },
+      { $set: { textExtract: pageDoc.textExtract, structuredText:pageEvidence.structuredText||pageDoc.textExtract, textLayout:layoutItems,uncertainWords:pageEvidence.uncertainWords||[],evidenceIndexed:Boolean(layoutItems.length),evidencePrepared:true,imagePath: imageUrl, analysisWarnings, issues, coverage:{complete:false,passes:0} },
         $inc: { issueRevision: 1 } }, { new: true }),
   });
   if (!savedEvidence) return; // A recovered/cancelled run cannot write over its successor.
@@ -396,7 +407,7 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
       bookType: book.bookType,
       classLevel: book.classLevel,
       subject: book.subject,
-      textExtract: pageEvidence.structuredText || pageDoc.textExtract,
+      textExtract: "",
       priorFindings:pageDoc.issues, deadlineAt,
 
       expectedUnit,
@@ -406,6 +417,9 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
       nextPageSnippet,
       knowledgeBase: book.knowledgeBase || [],
       model: book.model,
+      provider: book.aiProvider,
+      apiKey: book.customApiKey,
+      baseUrl: book.customBaseUrl,
       thinkingLevel: book.thinkingLevel,
       projectInstructions: book.proofreadingInstructions || "",
       knowledgeContext: agentKnowledge,
@@ -548,19 +562,9 @@ export async function claimBatch({bookId,limit=batchSize()}={}) {
   // Round-robin: grab 1 page from each book in turn until we hit batchSize
   while (claimed.length < limit && activeBookIdsArr.length > 0) {
     const bId = activeBookIdsArr[bIdx];
-    const needsEvidence=await Page.exists({bookId:bId,status:"pending",evidencePrepared:{$ne:true}});
-    const preparing = !needsEvidence && await Page.exists({bookId:bId,status:"processing",evidencePrepared:{$ne:true}});
-    // The last preparation claim in a batch must finish before any review is claimed.
-    if (preparing) {
-      activeBookIdsArr.splice(bIdx,1);
-      if(bIdx>=activeBookIdsArr.length)bIdx=0;
-      continue;
-    }
-    
-
 
     const updated = await Page.findOneAndUpdate(
-      { bookId: bId, status: "pending",...(needsEvidence?{evidencePrepared:{$ne:true}}:{}) },
+      { bookId: bId, status: "pending" },
       { $set: { status: "processing", analysisRunId: crypto.randomUUID(), processingHeartbeatAt: new Date() }, $unset: { error: 1 } },
       { sort: { pageNumber: 1 }, new: true }
     );
@@ -795,7 +799,7 @@ export async function enqueueBook(book) {
 }
 
 export async function pauseBook(bookId) {
-  const book = await Book.findByIdAndUpdate(bookId, { status: "paused" }, { new: true });
+  const book = await Book.findByIdAndUpdate(bookId, { $set: { status: "paused" }, $unset: { error: 1 } }, { new: true });
   emit(bookId, "book", { book: serializeBook(book) });
   return book;
 }

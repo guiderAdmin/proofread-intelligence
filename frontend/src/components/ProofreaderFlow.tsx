@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { 
   CheckSquare, ArrowRight, UploadCloud, RefreshCw, BarChart3, Edit3, Download, 
   Sparkles, AlertCircle, X, FileText,
-  Cpu, Check, Database, ShieldAlert
+  Cpu, Check, Database, ShieldAlert, ChevronRight, ArrowLeft
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { UploadStage } from "./stages/UploadStage";
@@ -80,7 +80,8 @@ export default function ProofreaderFlow() {
     return ["upload", "context_setup", "analysis", "dashboard", "review", "export"].includes(saved || "") ? saved as "upload" | "context_setup" | "analysis" | "dashboard" | "review" | "export" : "upload";
   });
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
-  const [sidebarActiveTab, setSidebarActiveTab] = useState<"proofreading" | "preview" | "answer-key" | "settings">("proofreading");
+  const [sidebarActiveTab, setSidebarActiveTab] = useState<"proofreading" | "answer-key" | "settings">("proofreading");
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   
   const [activePdfFilename, setActivePdfFilename] = useState<string | null>(null);
   const uploadPartsRef = useRef(1);
@@ -434,12 +435,16 @@ export default function ProofreaderFlow() {
       : "medium";
     const box = issue.box;
     const boxSource = issue.bboxSource ?? issue.boxSource;
-    const validBox = box && [box.xmin, box.ymin, box.xmax, box.ymax].every(Number.isFinite) &&
+    const isFullPageBox = box && (
+      (box.xmax - box.xmin >= 750 && box.ymax - box.ymin >= 750) ||
+      (box.xmin === 0 && box.ymin === 0 && box.xmax >= 900 && box.ymax >= 900)
+    );
+    const validBox = box && !isFullPageBox && [box.xmin, box.ymin, box.xmax, box.ymax].every(Number.isFinite) &&
       box.xmin >= 0 && box.ymin >= 0 && box.xmax <= 1000 && box.ymax <= 1000 && box.xmax > box.xmin && box.ymax > box.ymin;
     const bbox = validBox ? {
       x: box.xmin / 10, y: box.ymin / 10,
       w: (box.xmax - box.xmin) / 10, h: (box.ymax - box.ymin) / 10,
-    } : issue.bbox;
+    } : (issue.bbox && !(issue.bbox.w >= 75 && issue.bbox.h >= 75) ? issue.bbox : undefined);
     const effectiveBoxSource = (boxSource === "unverified" && bbox) ? "ai" : (boxSource || (bbox ? "ai" : "unverified"));
     const categories: Record<string, string> = {
       spelling: "Grammar", grammar: "Grammar", punctuation: "Grammar", wording: "Grammar", flow: "Grammar",
@@ -807,7 +812,11 @@ export default function ProofreaderFlow() {
         currentPart++;
       }
       setUploadPhase({ active: false, percent: 100 });
-      setProgress(0);
+      let aiConfig: any = {};
+      try {
+        const stored = typeof window !== "undefined" ? localStorage.getItem("proofreader_ai_config") : null;
+        if (stored) aiConfig = JSON.parse(stored);
+      } catch {}
 
       const res = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || "") + "/api/analyze", {
         method: "POST",
@@ -819,10 +828,13 @@ export default function ProofreaderFlow() {
           title: (selectedFile.name || file.name).replace(/\.pdf$/i, ""),
           classLevel,
           subject,
-          language: language.toLowerCase().includes("hindi") ? "hindi" : "english",
+          language: String(language || "english").trim().toLowerCase(),
           bookType: "textbook",
           proofreadingInstructions: instructions,
           setupMode: true,
+          aiProvider: aiConfig.provider,
+          model: aiConfig.model,
+          baseUrl: aiConfig.baseUrl,
         }),
       });
       let created: any = {};
@@ -916,7 +928,11 @@ export default function ProofreaderFlow() {
           throw new Error(liveBook.error || "Every page failed to analyze");
         } else if (liveBook.status === "paused") {
           if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-          setGlobalError(liveBook.error || "Analysis paused after a provider failure. Resume when ready.");
+          if (liveBook.error) {
+            setGlobalError(liveBook.error);
+          } else {
+            setGlobalError(null);
+          }
           void refreshSavedBooks();
         }
         return liveBook.status as string;
@@ -1487,6 +1503,7 @@ export default function ProofreaderFlow() {
     const jobId = activeJobId;
     const action = analysisStatus === "paused" || analysisStatus === "error" ? "resume" : "pause";
     const previousStatus = analysisStatus;
+    setGlobalError(null);
     // Optimistic update for instant smooth UI feedback
     setAnalysisStatus(action === "pause" ? "paused" : "queued");
     
@@ -1600,7 +1617,10 @@ export default function ProofreaderFlow() {
         totalPages={totalPages}
         currentPage={currentPage}
         setCurrentPage={setCurrentPage}
+        isPreviewOpen={isPreviewOpen}
+        setIsPreviewOpen={setIsPreviewOpen}
         issues={issues}
+        pages={pages}
       />
 
       <AgenticBot
@@ -1639,23 +1659,42 @@ export default function ProofreaderFlow() {
             </button>
           </div>
         )}
-        <AnimatePresence mode="wait">
-          {sidebarActiveTab === "settings" ? (
-            <motion.div
-              key="settings"
-              initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.25, ease: "easeInOut" }}
-              className="flex-1 w-full mx-auto px-4 xl:px-6 py-4 flex flex-col overflow-y-auto custom-scrollbar relative z-10 min-h-0 min-w-0 max-w-5xl"
-            >
-              <SettingsView />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="proofreader-main"
-              initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
-              transition={{ duration: 0.25, ease: "easeInOut" }}
-              className="flex-1 w-full mx-auto px-4 xl:px-6 py-4 flex flex-col overflow-hidden relative z-10 min-h-0 min-w-0 max-w-5xl"
-            >
+        {/* Main Content Viewport: Zero-blink, Zero-unmount smooth switching */}
+        <div className="flex-1 w-full mx-auto px-4 xl:px-6 py-4 flex flex-col relative z-10 min-h-0 min-w-0 max-w-5xl overflow-hidden">
+          {/* 1. Settings View */}
+          <div
+            className={`w-full h-full flex-col overflow-y-auto custom-scrollbar transition-opacity duration-200 ${
+              sidebarActiveTab === "settings" ? "flex opacity-100" : "hidden opacity-0 pointer-events-none"
+            }`}
+          >
+            <div className="shrink-0 mb-4 flex items-center justify-between pb-3 border-b border-slate-200/80">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                <button
+                  onClick={() => setSidebarActiveTab("proofreading")}
+                  className="hover:text-slate-900 transition-colors cursor-pointer font-bold flex items-center gap-1.5"
+                >
+                  <span>ProofDesk Workspace</span>
+                </button>
+                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                <span className="text-slate-900 font-extrabold">Settings & System Health</span>
+              </div>
+              <button
+                onClick={() => setSidebarActiveTab("proofreading")}
+                className="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Return to Dashboard</span>
+              </button>
+            </div>
+            <SettingsView onBack={() => setSidebarActiveTab("proofreading")} />
+          </div>
+
+          {/* 2. Proofreader Main Workspace (Preserved across tab switches) */}
+          <div
+            className={`w-full h-full flex-col overflow-hidden transition-opacity duration-200 ${
+              sidebarActiveTab === "settings" ? "hidden opacity-0 pointer-events-none" : "flex opacity-100"
+            }`}
+          >
               {/* Premium Stepper Navigation */}
               <div className="shrink-0 z-30 mb-4 w-full max-w-5xl mx-auto flex items-center justify-between gap-4">
                 <div className="flex-1 bg-white/80 backdrop-blur-sm rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.06)] border border-slate-200/80 px-3 py-2 flex relative overflow-hidden">
@@ -1827,6 +1866,8 @@ export default function ProofreaderFlow() {
                         onIssueStatus={updateIssueStatus}
                         isRefiningIssues={isRefiningIssues}
                         analysisWarnings={responseData?.perPage?.find((page: any) => page.pageNumber === currentPage)?.analysisWarnings || []}
+                        onTogglePreview={() => setIsPreviewOpen((prev) => !prev)}
+                        isPreviewOpen={isPreviewOpen}
                       />
                     </motion.div>
                   )}
@@ -1899,9 +1940,8 @@ export default function ProofreaderFlow() {
                     </button>
                   </div>
                 </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          </div>
+        </div>
       </div>
 
       {/* Terminate Modal */}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import Book from "../src/server/models/Book.js";
 import Page from "../src/server/models/Page.js";
-import {structureFromEvidence,localChapterContext} from "../feature/chapter-proofreader/server/index-evidence.js";
+import {structureFromEvidence,localChapterContext} from "../feature/chapter-context/server/index-evidence.js";
 import {lintUnitLabels} from "../src/server/services/unit-label-checks.js";
 import {lintAlphabetSteps} from "../src/server/services/alphabet-checks.js";
 import {hasSubstantialNativeEvidence,snapIssuesToLayout} from "../src/server/services/pdf.js";
@@ -83,22 +83,19 @@ test("durable evidence preparation preserves existing findings through a concurr
   assert.equal(arrows.find(i=>i.uid==="old-arrow").status,"accepted");assert.ok(arrows.every(i=>i.boxSource==="ocr_text"));
 });
 
-test("a preparation claim finishes before a batch can claim any page AI review",async t=>{
+test("one-pass batch claiming claims pending pages in pageNumber order",async t=>{
   const book={_id:"book",status:"queued",pageCount:2};
-  const pages=[{_id:"p1",bookId:"book",pageNumber:1,status:"pending",evidencePrepared:true,issues:[]},
-    {_id:"p2",bookId:"book",pageNumber:2,status:"pending",evidencePrepared:false,issues:[]}];
+  const pages=[{_id:"p1",bookId:"book",pageNumber:1,status:"pending",issues:[]},
+    {_id:"p2",bookId:"book",pageNumber:2,status:"pending",issues:[]}];
   t.mock.method(Book,"find",()=>({select:async()=>[book]}));
   t.mock.method(Page,"distinct",async()=>["book"]);
-  t.mock.method(Page,"exists",async filter=>pages.find(p=>p.status===filter.status && !p.evidencePrepared)||null);
   t.mock.method(Page,"findOneAndUpdate",async(filter,update)=>{
-    const page=pages.find(p=>p.status==="pending" && (!filter.evidencePrepared || !p.evidencePrepared));
+    const page=pages.find(p=>p.status==="pending");
     if(!page)return null;Object.assign(page,update.$set);return structuredClone(page);
   });
   t.mock.method(Book,"updateMany",async()=>({}));t.mock.method(Book,"findById",async()=>book);
   t.mock.method(Page,"find",()=>({lean:async()=>structuredClone(pages)}));
   t.mock.method(Book,"findByIdAndUpdate",async(_id,update)=>({...book,progress:update[0].$set.progress.$literal}));
-  const preparation=await claimBatch({bookId:"book",limit:8});assert.deepEqual(preparation.map(p=>p._id),["p2"]);
-  assert.equal(pages[0].status,"pending");
-  pages[1].status="pending";pages[1].evidencePrepared=true;
-  const reviews=await claimBatch({bookId:"book",limit:8});assert.deepEqual(reviews.map(p=>p._id),["p1","p2"]);
+  const claimed=await claimBatch({bookId:"book",limit:8});
+  assert.deepEqual(claimed.map(p=>p._id),["p1","p2"]);
 });

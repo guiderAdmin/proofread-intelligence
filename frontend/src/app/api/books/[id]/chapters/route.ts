@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDb } from "@/server/db.js";
-import ChapterContext from "../../../../../../feature/chapter-proofreader/server/ChapterContext.js";
+import ChapterContext from "../../../../../../feature/chapter-context/server/ChapterContext.js";
 import { tick } from "@/server/services/queue.js";
 
 export const runtime = "nodejs";

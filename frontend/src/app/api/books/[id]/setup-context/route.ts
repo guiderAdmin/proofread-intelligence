@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import Book from "@/server/models/Book.js";
-import ChapterContext from "../../../../../../feature/chapter-proofreader/server/ChapterContext.js";
+import ChapterContext from "../../../../../../feature/chapter-context/server/ChapterContext.js";
 import { enqueueBook } from "@/server/services/queue.js";
 import { HttpError } from "@/server/http.js";
 import { connectDb } from "@/server/db.js";

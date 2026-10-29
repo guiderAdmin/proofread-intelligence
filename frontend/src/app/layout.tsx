@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { WorkspaceProvider } from "@/context/WorkspaceContext";
 
 export const metadata: Metadata = {
   title: "AI Proofreader Studio",
@@ -14,7 +15,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="bg-[#FAFAFA] font-sans text-gray-900 antialiased selection:bg-[#E05E3C] selection:text-white">
-        {children}
+        <WorkspaceProvider>
+          {children}
+        </WorkspaceProvider>
       </body>
     </html>
   );

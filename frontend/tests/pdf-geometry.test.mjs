@@ -229,3 +229,35 @@ test('punctuation-only edits require the erroneous punctuation, including separa
   snapIssuesToLayout(curly, [{ str: '"word"', xmin: 100, ymin: 100, xmax: 200, ymax: 120 }]);
   assert.equal(curly[0].boxSource, 'unverified');
 });
+
+test('multi-line textual issue preserves localized AI coordinates when text matching cannot locate exact quote', () => {
+  const quote = '1st finger is called Index Finger 2nd - Middle Finger 3rd - Ring Finger 4th - Little Finger 5th finger is the Thumb.';
+  const aiBox = { xmin: 50, ymin: 200, xmax: 350, ymax: 520 };
+  const issues = [{
+    uid: 'finger-list',
+    type: 'inconsistency',
+    quote,
+    suggestion: '1st finger - Index Finger 2nd finger - Middle Finger',
+    box: { ...aiBox },
+    boxSource: 'ai',
+  }];
+  const layout = [{ str: 'Tripod of fingers: 1. Index finger', xmin: 400, ymin: 200, xmax: 600, ymax: 220, textStart: 0, textEnd: 35 }];
+  snapIssuesToLayout(issues, layout);
+  assert.equal(issues[0].boxSource, 'ai');
+  assert.deepEqual(issues[0].box, aiBox);
+});
+
+test('full page AI boxes are rejected as unverified to avoid giant whole-page frames', () => {
+  const issues = [{
+    uid: 'full-page',
+    type: 'inconsistency',
+    quote: 'some long text that cannot be matched anywhere',
+    suggestion: 'corrected text',
+    box: { xmin: 0, ymin: 0, xmax: 1000, ymax: 1000 },
+    boxSource: 'ai',
+  }];
+  snapIssuesToLayout(issues, []);
+  assert.equal(issues[0].boxSource, 'unverified');
+  assert.equal(issues[0].box, undefined);
+});
+

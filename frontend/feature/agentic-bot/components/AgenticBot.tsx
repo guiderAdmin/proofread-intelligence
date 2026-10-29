@@ -267,17 +267,20 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
   useEffect(() => {
     if (typeof window === "undefined") return;
     setMounted(true);
-    let attempts = 0;
-    const findDockTimer = setInterval(() => {
-      const p = dockPosition();
-      if (p) {
-        setPosition(p);
-        clearInterval(findDockTimer);
-      } else if (attempts++ > 40) {
-        clearInterval(findDockTimer);
-      }
-    }, 50);
-    return () => clearInterval(findDockTimer);
+    const p = dockPosition();
+    if (p) setPosition(p);
+
+    const handleDockClick = () => {
+      setDocked(true);
+      const pos = dockPosition();
+      if (pos) setPosition(pos);
+    };
+    const dock = document.getElementById("proof-intelligence-dock");
+    dock?.addEventListener("click", handleDockClick);
+
+    return () => {
+      dock?.removeEventListener("click", handleDockClick);
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -285,22 +288,30 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
     if (docked && !expanded) {
       const p = dockPosition();
       if (p) setPosition(p);
+    } else {
+      setPosition((current) => (current ? clampPosition(current, expanded) : null));
     }
-    else setPosition((current) => current ? clampPosition(current, expanded) : null);
   }, [expanded, mounted, docked]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const handleResize = () => {
+    let animId: number;
+    const sync = () => {
       if (docked && !expanded) {
         const p = dockPosition();
-        if (p) setPosition(p);
-      } else {
-        setPosition((current) => current ? clampPosition(current, expanded) : null);
+        if (p) {
+          setPosition((prev) => {
+            if (!prev || Math.abs(prev.x - p.x) > 0.5 || Math.abs(prev.y - p.y) > 0.5) {
+              return p;
+            }
+            return prev;
+          });
+        }
       }
+      animId = requestAnimationFrame(sync);
     };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    animId = requestAnimationFrame(sync);
+    return () => cancelAnimationFrame(animId);
   }, [docked, expanded]);
 
   useEffect(() => {
@@ -559,6 +570,9 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
     ? position.x < (typeof window !== "undefined" ? window.innerWidth / 2 : 500)
     : docked;
 
+  const activePosition = (docked && !expanded && typeof document !== "undefined")
+    ? (dockPosition() || position)
+    : position;
 
   return createPortal(
     <>
@@ -587,9 +601,9 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
 
       <div
         ref={shellRef}
-        className={`${docked ? "absolute" : "fixed"} ${expanded ? "w-auto" : "h-[48px] w-[48px]"}`}
-        style={position
-          ? { left: position.x, top: position.y, zIndex: expanded ? 2147483646 : 60, touchAction: "none" }
+        className={`fixed ${expanded ? "w-auto" : "h-[48px] w-[48px] min-w-[48px] min-h-[48px] aspect-square shrink-0"}`}
+        style={activePosition
+          ? { left: activePosition.x, top: activePosition.y, zIndex: expanded ? 2147483646 : 60, touchAction: "none" }
           : expanded
             ? { right: 20, bottom: 20, zIndex: 2147483646, touchAction: "none" }
             : { right: 24, bottom: 76, zIndex: 60, touchAction: "none", opacity: docked ? 0 : 1, pointerEvents: docked ? "none" : "auto" }}
@@ -602,7 +616,7 @@ export function AgenticBot({ bookId, pageNumber, stage, projectTitle, activeIssu
           <button
             data-agent-drag
             onClick={(event) => { if (event.detail === 0) openAssistant(); }}
-            className={`group relative flex h-[48px] w-[48px] cursor-grab items-center justify-center rounded-full border-[2.5px] border-white bg-gradient-to-br from-orange-300 via-brand-500 to-brand-600 text-white ring-1 ring-orange-300/70 transition-[transform,box-shadow,filter] duration-300 hover:scale-105 hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 active:cursor-grabbing active:scale-100 ${docked ? "animate-proof-breathe" : "shadow-[0_12px_32px_rgba(224,94,60,0.36)] hover:shadow-[0_16px_40px_rgba(224,94,60,0.48)]"}`}
+            className={`group relative flex h-[48px] w-[48px] min-w-[48px] min-h-[48px] aspect-square shrink-0 cursor-grab items-center justify-center rounded-full border-[2.5px] border-white bg-gradient-to-br from-orange-300 via-brand-500 to-brand-600 text-white ring-1 ring-orange-300/70 transition-[transform,box-shadow,filter] duration-300 hover:scale-105 hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 active:cursor-grabbing active:scale-100 ${docked ? "animate-proof-breathe" : "shadow-[0_12px_32px_rgba(224,94,60,0.36)] hover:shadow-[0_16px_40px_rgba(224,94,60,0.48)]"}`}
             aria-label="Open Proof Intelligence; drag to move"
           >
             <span className="absolute inset-[-6px] -z-10 rounded-full bg-orange-400/20 blur-[5px] transition group-hover:bg-orange-400/30" />

@@ -88,10 +88,24 @@ export function compactIssues(pages, query, currentPage, options = {}) {
 }
 
 export function parseCompanionResponse(response) {
-  const reason = response.candidates?.[0]?.finishReason;
-  if (reason && reason !== "STOP") throw new Error("Assistant response was incomplete. Saved findings were preserved; retry your question.");
+  const reason = response?.candidates?.[0]?.finishReason;
+  if (reason && reason !== "STOP" && reason !== "FINISH_REASON_UNSPECIFIED") {
+    throw new Error("Assistant response was incomplete. Saved findings were preserved; retry your question.");
+  }
   let result;
-  try { result=JSON.parse(response.text || ""); } catch { throw new Error("Assistant returned an invalid response; saved findings were preserved."); }
-  if (!result || typeof result.answer !== "string" || !result.answer.trim() || !Array.isArray(result.observations) || result.observations.length>50) throw new Error("Assistant returned incomplete evidence.");
+  const rawText = String(response?.text || "").trim();
+  try {
+    result = JSON.parse(rawText);
+  } catch {
+    const unquoted = rawText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
+    try {
+      result = JSON.parse(unquoted);
+    } catch {
+      throw new Error("Assistant returned an invalid response; saved findings were preserved.");
+    }
+  }
+  if (!result || typeof result.answer !== "string" || !result.answer.trim() || !Array.isArray(result.observations) || result.observations.length > 50) {
+    throw new Error("Assistant returned incomplete evidence.");
+  }
   return result;
 }

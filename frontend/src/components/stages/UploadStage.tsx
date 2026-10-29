@@ -2,6 +2,7 @@
 import React, { useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { UploadCloud, ChevronRight, File as FileIcon, ChevronDown, FolderOpen, Clock3, ArrowRight, Zap, X, Cpu, Sparkles, Settings, CheckCircle2, Trash2, Bot, Search } from "lucide-react";
+import { SUPPORTED_LANGUAGES } from "@/lib/languages";
 
 interface SavedBookSummary {
   id: string;
@@ -449,8 +450,11 @@ export function UploadStage({ selectedFile, onFileSelect, onStartAnalysis, saved
                     className="w-full appearance-none bg-white border border-stone-200 rounded-xl px-4 py-3 text-sm font-medium text-stone-800 focus:outline-none focus:border-stone-400 focus:ring-1 focus:ring-stone-400/20 transition-all cursor-pointer"
                   >
                     <option value="" disabled>Select Language</option>
-                    <option>English</option>
-                    <option>Hindi</option>
+                    {SUPPORTED_LANGUAGES.map((lang) => (
+                      <option key={lang.code} value={lang.code}>
+                        {lang.name}
+                      </option>
+                    ))}
                   </select>
                   <ChevronDown className="h-4 w-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>

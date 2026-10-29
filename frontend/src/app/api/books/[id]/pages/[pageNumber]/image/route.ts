@@ -53,8 +53,10 @@ export async function GET(_request: Request, { params }: { params: { id: string;
     return new Response(buffer, {
       headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" },
     });
-  } catch (error) {
-    console.error("Image route error:", error);
+  } catch (error: any) {
+    if (error?.status !== 404) {
+      console.error("Image route error:", error);
+    }
     return apiError(error, "Unable to read page image");
   }
 }

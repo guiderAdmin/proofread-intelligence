@@ -10,14 +10,14 @@ import { extractPageEvidence,withPdf } from "../src/server/services/pdf.js";
 import { createCanvas } from "@napi-rs/canvas";
 import Page from "../src/server/models/Page.js";
 import Book from "../src/server/models/Book.js";
-import ChapterContext from "../feature/chapter-proofreader/server/ChapterContext.js";
-import { refreshEvidenceIndex } from "../feature/chapter-proofreader/server/service.js";
+import ChapterContext from "../feature/chapter-context/server/ChapterContext.js";
+import { refreshEvidenceIndex } from "../feature/chapter-context/server/service.js";
 import { compactIssues, referencedIssueNumbers, retrievePageContext, parseCompanionResponse } from "../feature/agentic-bot/server/context.js";
 import { lintHeadingLayout } from "../src/server/services/heading-checks.js";
 import { analyzePageOnce } from "../src/server/services/gemini.js";
 import { reconcileAnalysisIssues } from "../src/server/services/issue-reconciliation.js";
 import { findTextMatches, layoutTranscript } from "../src/lib/text-geometry.js";
-import { structureFromEvidence, localChapterContext } from "../feature/chapter-proofreader/server/index-evidence.js";
+import { structureFromEvidence, localChapterContext } from "../feature/chapter-context/server/index-evidence.js";
 import { ocrLanguage } from "../src/server/services/ocr.js";
 
 const word=(str,x,y,{block="body",line="1",offset=0,height=15}={})=>({str,xmin:x,ymin:y,xmax:x+str.length*8,ymax:y+height,source:"ocr_text",blockId:block,paragraphId:"1",lineId:line,textStart:offset,textEnd:offset+str.length});
