@@ -17,6 +17,11 @@ const WorkerMessageHandler =
   pdfjsWorker?.WorkerMessageHandler ||
   pdfjsWorker?.default?.WorkerMessageHandler ||
   pdfjsWorker;
+const getDocument =
+  pdfjs?.getDocument ||
+  pdfjs?.default?.getDocument ||
+  pdfjsWorker?.getDocument ||
+  pdfjsWorker?.default?.getDocument;
 
 // Patch napi-rs/canvas to strip null bytes which cause C++ panics and handle out-of-bounds getImageData (e.g. PDF.js SMasks)
 try {
@@ -125,7 +130,7 @@ function cMapUrl() {
 export async function openPdf(filePath) {
   const bytes=await fs.readFile(filePath);
   const data=new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-  const task = pdfjs.getDocument({
+  const task = (getDocument || pdfjs.getDocument)({
     data,
     disableWorker: true,
     isEvalSupported: false,

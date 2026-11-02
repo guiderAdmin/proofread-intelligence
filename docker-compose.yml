@@ -39,6 +39,9 @@ services:
         - NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH:-/proofreader}
     container_name: proofdesk-web
     restart: unless-stopped
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     ports:
       # Retain port 3000 for direct debugging if needed
       - "3000:3000"
@@ -87,6 +90,9 @@ services:
         - NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH:-/proofreader}
     container_name: proofdesk-worker
     restart: unless-stopped
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     command: ["node", "scripts/worker.cjs"]
     env_file:
       - path: .env
