@@ -22,6 +22,7 @@ interface AppSidebarProps {
   sidebarActiveTab: "proofreading" | "answer-key" | "settings";
   setSidebarActiveTab: (tab: "proofreading" | "answer-key" | "settings") => void;
   selectedFile: { name: string; subject: string; size: string; pages: number; eta: string; rawFile?: File } | null;
+  bookId?: string | null;
   totalPages: number;
   currentPage: number;
   setCurrentPage: (page: number) => void;
@@ -39,6 +40,7 @@ export function AppSidebar({
   sidebarActiveTab,
   setSidebarActiveTab,
   selectedFile,
+  bookId,
   totalPages,
   currentPage,
   setCurrentPage,
@@ -182,6 +184,7 @@ export function AppSidebar({
                 stage={stage}
                 setStage={setStage}
                 selectedFile={selectedFile}
+                bookId={bookId}
                 pages={pages}
                 isOpen={isPreviewOpen}
                 scrollContainerRef={scrollContainerRef}

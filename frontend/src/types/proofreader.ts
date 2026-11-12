@@ -37,6 +37,7 @@ export interface CustomMark {
 export interface ProofreaderPageData {
   page_number: number;
   image_url: string;
+  hasImage?: boolean;
 }
 
 export interface SeverityCounts {

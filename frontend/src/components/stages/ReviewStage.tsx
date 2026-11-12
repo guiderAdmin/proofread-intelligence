@@ -45,6 +45,7 @@ interface ReviewStageProps {
     eta: string;
     rawFile?: File;
   } | null;
+  bookId?: string | null;
   issues: ProofreaderIssue[];
   setIssues: React.Dispatch<React.SetStateAction<ProofreaderIssue[]>>;
   customMarks: CustomMark[];
@@ -64,6 +65,7 @@ interface ReviewStageProps {
 
 export function ReviewStage({
   selectedFile,
+  bookId,
   issues,
   setIssues,
   customMarks,
@@ -145,6 +147,19 @@ export function ReviewStage({
   // loaded, preventing any white flash or blank frame during page switches.
   const [displayedImageUrl, setDisplayedImageUrl] = useState<string | null>(currentImageUrl);
 
+  // Automatically keep active issue synchronized with currentPage so that issues
+  // from a previous page do not stay selected when the user navigates between pages.
+  useEffect(() => {
+    if (!issues || issues.length === 0) return;
+    const currentOnPage = activeIssue && (activeIssue.page ?? activeIssue.pageIndex) === currentPage;
+    if (!currentOnPage) {
+      const firstOnPage = issues.find(
+        (i) => (i.page ?? i.pageIndex) === currentPage && !i.ignored
+      );
+      setActiveIssueId(firstOnPage ? firstOnPage.id : null);
+    }
+  }, [currentPage, issues]);
+
   // Eagerly pre-cache adjacent page images in memory (prev, current, next 2)
   useEffect(() => {
     if (!pages || pages.length === 0) return;
@@ -167,7 +182,7 @@ export function ReviewStage({
   // like a UI fault. useLayoutEffect runs before paint, so a cached image swaps
   // instantly with no intermediate frame.
   useLayoutEffect(() => {
-    if (!currentImageUrl) {
+    if (!currentImageUrl || !currentPageData?.hasImage) {
       setDisplayedImageUrl(null);
       return;
     }
@@ -189,11 +204,10 @@ export function ReviewStage({
     } else {
       img.onload = apply;
       img.onerror = () => {
-        // Fallback: apply dimension/swap defensively without unmounting
-        apply();
+        setDisplayedImageUrl(null);
       };
     }
-  }, [currentImageUrl]);
+  }, [currentImageUrl, currentPageData?.hasImage]);
 
 
   const handleOnlineSearch = async (e: React.FormEvent) => {
@@ -441,6 +455,12 @@ export function ReviewStage({
     }
   }, [selectedFile?.rawFile]);
 
+  React.useEffect(() => {
+    if (!selectedFile?.rawFile && bookId) {
+      setFileUrl(`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/books/${bookId}/file`);
+    }
+  }, [bookId]);
+
   const onDocumentLoadSuccess = ({ numPages }: { numPages: number }) => {
     setNumPages(numPages);
   };
@@ -552,7 +572,7 @@ export function ReviewStage({
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
-            className="bg-white border border-slate-200 relative select-none shrink-0 shadow-md rounded overflow-hidden origin-top-left"
+            className="bg-white border border-slate-200 relative select-none shrink-0 shadow-md rounded overflow-hidden origin-top"
             style={{
               width: `${CANVAS_WIDTH}px`,
               height: `${containerHeight}px`,
@@ -560,27 +580,21 @@ export function ReviewStage({
               cursor: activeTool !== "select" ? "crosshair" : "default",
             }}
           >
-            {displayedImageUrl ? (
-              <div className="absolute inset-0 z-0 flex items-center justify-center bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={displayedImageUrl}
-                  alt={`Page ${currentPage}`}
-                  crossOrigin="anonymous"
-                  className="w-full h-full object-contain pointer-events-none select-none"
-                />
-              </div>
-            ) : fileUrl ? (
+            {fileUrl ? (
               <div className="absolute inset-0 z-0 flex items-center justify-center bg-white">
                 <Document
                   file={fileUrl}
                   onLoadSuccess={onDocumentLoadSuccess}
+                  onLoadError={(err) => {
+                    console.warn("Failed to load PDF via react-pdf, falling back to image:", err);
+                    setFileUrl(null);
+                  }}
                   loading={null}
                 >
                   <Page
                     pageNumber={currentPage}
                     width={CANVAS_WIDTH}
-                    renderTextLayer={false}
+                    renderTextLayer={true}
                     renderAnnotationLayer={false}
                     loading={null}
                     onLoadSuccess={(page: any) => {
@@ -593,6 +607,23 @@ export function ReviewStage({
                     }}
                   />
                 </Document>
+              </div>
+            ) : (currentPageData?.hasImage && displayedImageUrl) ? (
+              <div className="absolute inset-0 z-0 flex items-center justify-center bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={displayedImageUrl}
+                  alt={`Page ${currentPage}`}
+                  crossOrigin="anonymous"
+                  className="w-full h-full object-contain pointer-events-none select-none"
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalWidth && img.naturalHeight && (!pageDims || Math.abs(pageDims.w - img.naturalWidth) > 2 || Math.abs(pageDims.h - img.naturalHeight) > 2)) {
+                      setPageDims({ w: img.naturalWidth, h: img.naturalHeight });
+                    }
+                  }}
+                  onError={() => setDisplayedImageUrl(null)}
+                />
               </div>
             ) : (
               <div className="absolute inset-0 bg-white flex flex-col justify-start p-8 z-0">

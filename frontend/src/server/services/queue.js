@@ -237,7 +237,7 @@ export function serializePage(page, { includeText = false } = {}) {
     coverage:p.coverage,
     updatedAt: p.updatedAt,
     textExtract: includeText ? p.textExtract : undefined,
-    imageUrl: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/books/${p.bookId}/pages/${p.pageNumber}/image`,
+    imageUrl: p.imagePath ? `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/books/${p.bookId}/pages/${p.pageNumber}/image` : null,
   };
 }
 
@@ -325,11 +325,19 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
   try {
     await withPdf(pdfPath, async (doc) => {
       const pageViewport = (await doc.getPage(pageDoc.pageNumber)).getViewport({ scale: 1 });
-      const fullPageScale = Math.min(2200 / Math.max(pageViewport.width, pageViewport.height), Math.max(scale, 1800 / Math.max(pageViewport.width, pageViewport.height)));
-      await renderPageJpeg(doc, pageDoc.pageNumber, tempImagePath, fullPageScale, {maxSide:2200,quality:85});
+      const fullPageScale = Math.min(2400 / Math.max(pageViewport.width, pageViewport.height), Math.max(scale, 1800 / Math.max(pageViewport.width, pageViewport.height)));
+      await renderPageJpeg(doc, pageDoc.pageNumber, tempImagePath, fullPageScale, {maxSide:2400,quality:90});
     });
-    if(pageEvidence.source!=="ocr_text" && (await fs.stat(pdfPath)).size<=32*1024*1024)
-      pdfBytes = await extractSinglePagePdf(pdfPath, pageDoc.pageNumber);
+    if (pageEvidence.source !== "ocr_text") {
+      try {
+        const sliced = await extractSinglePagePdf(pdfPath, pageDoc.pageNumber);
+        if (sliced && sliced.length <= 20 * 1024 * 1024) {
+          pdfBytes = sliced;
+        }
+      } catch (sliceErr) {
+        console.warn(`[page ${pageDoc.pageNumber}] Single page PDF slice fallback to image:`, sliceErr?.message);
+      }
+    }
     imageBytes = await fs.readFile(tempImagePath);
     imageUrl = await uploadPageImage(imageBytes, String(book._id), pageDoc.pageNumber);
   } finally {
@@ -344,21 +352,9 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
   const prevPageSnippet = prevPage?.textExtract || "";
   const nextPageSnippet = nextPage?.textExtract || "";
 
-  const deterministicIssues = lintPageText({
-    text: pageEvidence.structuredText || pageDoc.textExtract || "",
-    pageNumber: pageDoc.pageNumber,
-    pageCount: book.pageCount,
-    expectedPageNumber: pageDoc.pageNumber,
-    prevPageText: prevPageSnippet,
-    currentChapter: "",
-    currentUnit: "",
-    toc: book.structure?.toc || [],
-  });
-  const verifiedDeterministicIssues = deterministicIssues.filter((i) => (i.confidence || 0.8) >= 0.7);
-  // Save local detections before a remote request: an outage or malformed
-  // response must not erase findings that were already verified in page text.
+  // Save extracted text & layout evidence (used strictly for grounding coordinates)
   const savedEvidence = await commitReconciledAnalysis({
-    readCurrent: () => Page.findOne(claimFilter).lean(), detected: verifiedDeterministicIssues, markUnseen: false,
+    readCurrent: () => Page.findOne(claimFilter).lean(), detected: [], markUnseen: false,
     commit: (latest, issues) => Page.findOneAndUpdate({ ...claimFilter, updatedAt: latest.updatedAt,
       issueRevision: latest.issueRevision === undefined ? { $exists: false } : latest.issueRevision },
       { $set: { textExtract: pageDoc.textExtract, structuredText:pageEvidence.structuredText||pageDoc.textExtract, textLayout:layoutItems,uncertainWords:pageEvidence.uncertainWords||[],evidenceIndexed:Boolean(layoutItems.length),evidencePrepared:true,imagePath: imageUrl, analysisWarnings, issues, coverage:{complete:false,passes:0} },
@@ -446,7 +442,7 @@ async function processOnePage(pageDoc,{deadlineAt}={}) {
   // even when two updates happen within the same millisecond.
   const completedPage = await commitReconciledAnalysis({
     readCurrent: () => Page.findOne(claimFilter).lean(),
-    detected: mergeDetectedIssues(verifiedDeterministicIssues,groundedResult.verified),
+    detected: groundedResult.verified,
     analyzedAt,
     commit: (latest, issues) => Page.findOneAndUpdate({ ...claimFilter, updatedAt: latest.updatedAt,
       issueRevision: latest.issueRevision === undefined ? { $exists: false } : latest.issueRevision }, {

@@ -10,29 +10,31 @@ if (typeof window !== "undefined") {
   pdfjs.GlobalWorkerOptions.workerSrc = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/pdf.worker.min.js";
 }
 
-// Lazy loader to prevent rendering 200+ canvases at once
+// Virtualized lazy loader: renders only near the viewport and unmounts offscreen canvases
+// to prevent browser memory exhaustion on 100+ page PDFs.
 function LazyPageWrapper({ children }: { children: React.ReactNode }) {
   const [isVisible, setIsVisible] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          observer.disconnect(); // Once visible, keep it rendered
-        }
+        // Mount when near viewport; unmount when scrolled away to free canvas GPU memory
+        setIsVisible(entry.isIntersecting);
       },
-      { rootMargin: "300px" } // Load a bit ahead of scroll
+      { rootMargin: "250px 0px" } // 250px buffer above & below viewport
     );
-    if (ref.current) observer.observe(ref.current);
+    observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
   return (
     <div ref={ref} className="w-full h-full flex items-center justify-center relative">
       {isVisible ? children : (
-        <div className="w-full h-full bg-slate-50 flex flex-col items-center justify-center p-2 animate-pulse">
+        <div className="w-full h-full bg-slate-50 flex flex-col items-center justify-center p-2">
           <div className="w-3/4 h-2 bg-slate-200 rounded mb-1.5" />
           <div className="w-1/2 h-1.5 bg-slate-200 rounded mb-1" />
           <div className="w-2/3 h-1.5 bg-slate-200 rounded" />
@@ -50,6 +52,7 @@ interface PagesPreviewProps {
   stage: string;
   setStage: (stage: any) => void;
   selectedFile: any;
+  bookId?: string | null;
   pages?: ProofreaderPageData[];
   isOpen?: boolean;
   scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
@@ -64,6 +67,7 @@ export function PagesPreview({
   stage,
   setStage,
   selectedFile,
+  bookId,
   pages = [],
   isOpen,
   scrollContainerRef,
@@ -87,6 +91,13 @@ export function PagesPreview({
       setDetectedPages(null);
     }
   }, [selectedFile?.rawFile]);
+
+  React.useEffect(() => {
+    if (!selectedFile?.rawFile && bookId) {
+      setFileUrl(`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/books/${bookId}/file`);
+      setDetectedPages(null);
+    }
+  }, [bookId]);
 
   // Premium scroll behavior:
   // When opening the drawer, instantly center the active page (zero flash of page 1, zero whiz down).
@@ -138,7 +149,7 @@ export function PagesPreview({
       const isActivePage = currentPage === pageNo && stage === "review";
       const pageIssues = issues.filter((i) => (i.page ?? i.pageIndex) === pageNo && !i.resolved && !i.ignored);
       const pData = pages.find((p) => (p.page_number ?? (p as any).pageNumber) === pageNo);
-      const pageImageUrl = pData?.image_url || (pData as any)?.imageUrl;
+      const pageImageUrl = pData?.hasImage ? (pData?.image_url || (pData as any)?.imageUrl) : null;
 
       return (
         <button
@@ -161,18 +172,7 @@ export function PagesPreview({
             }`}
             style={{ aspectRatio: "1 / 1.414" }}
           >
-            {pageImageUrl ? (
-              <LazyPageWrapper>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={pageImageUrl}
-                  alt={`Page ${pageNo}`}
-                  loading="lazy"
-                  crossOrigin="anonymous"
-                  className="w-full h-full object-contain pointer-events-none select-none rounded-xl bg-white"
-                />
-              </LazyPageWrapper>
-            ) : fileUrl ? (
+            {fileUrl ? (
               <div className="w-full h-full flex items-center justify-center overflow-hidden bg-white pointer-events-none rounded-xl">
                 <LazyPageWrapper>
                   <Page
@@ -195,6 +195,17 @@ export function PagesPreview({
                   />
                 </LazyPageWrapper>
               </div>
+            ) : pageImageUrl ? (
+              <LazyPageWrapper>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={pageImageUrl}
+                  alt={`Page ${pageNo}`}
+                  loading="lazy"
+                  crossOrigin="anonymous"
+                  className="w-full h-full object-contain pointer-events-none select-none rounded-xl bg-white"
+                />
+              </LazyPageWrapper>
             ) : (
               <div className="w-full h-full bg-white p-3 flex flex-col gap-1.5 rounded-xl">
                 <div className={`h-2 rounded-full w-3/4 ${isActivePage ? "bg-orange-200" : "bg-slate-200"}`} />

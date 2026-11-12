@@ -12,6 +12,22 @@ function maskKey(key: string): string {
   return `${trimmed.slice(0, 4)}..${trimmed.slice(-4)}`;
 }
 
+function sanitizeKeys(rawKeys: any[]) {
+  if (!Array.isArray(rawKeys)) return [];
+  return rawKeys.map((k) => ({
+    id: k.id,
+    provider: k.provider,
+    providerName: k.providerName,
+    maskedKey: k.maskedKey || maskKey(k.key),
+    label: k.label,
+    baseUrl: k.baseUrl,
+    enabled: k.enabled,
+    status: k.status,
+    selectedModels: k.selectedModels,
+    createdAt: k.createdAt,
+  }));
+}
+
 export async function GET() {
   try {
     await connectDb();
@@ -88,7 +104,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      keys,
+      keys: sanitizeKeys(keys),
       activeModel,
       activeProvider,
       hasEnvGeminiKey,
@@ -208,8 +224,8 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        key: newKeyObj,
-        keys: updated.keys,
+        key: sanitizeKeys([newKeyObj])[0],
+        keys: sanitizeKeys(updated.keys),
       });
     }
 
@@ -227,7 +243,7 @@ export async function POST(request: NextRequest) {
         await setting.save();
       }
 
-      return NextResponse.json({ success: true, keys: setting.keys });
+      return NextResponse.json({ success: true, keys: sanitizeKeys(setting.keys) });
     }
 
     // 4. Toggle Key (Single key or entire provider)
@@ -248,7 +264,7 @@ export async function POST(request: NextRequest) {
 
       setting.markModified("keys");
       await setting.save();
-      return NextResponse.json({ success: true, keys: setting.keys });
+      return NextResponse.json({ success: true, keys: sanitizeKeys(setting.keys) });
     }
 
     // 5. Delete Key
@@ -260,7 +276,7 @@ export async function POST(request: NextRequest) {
       setting.keys = (setting.keys || []).filter((k: any) => k.id !== id);
       setting.markModified("keys");
       await setting.save();
-      return NextResponse.json({ success: true, keys: setting.keys });
+      return NextResponse.json({ success: true, keys: sanitizeKeys(setting.keys) });
     }
 
     // 6. Set Active Model
@@ -302,10 +318,20 @@ export async function POST(request: NextRequest) {
       { upsert: true, new: true }
     );
 
+    const sanitizedSettings = {
+      provider: saved.provider,
+      model: saved.model,
+      activeModel: saved.activeModel,
+      activeProvider: saved.activeProvider,
+      baseUrl: saved.baseUrl,
+      hasKey: Boolean(saved.apiKey),
+      maskedKey: maskKey(saved.apiKey),
+    };
+
     return NextResponse.json({
       success: true,
       message: "AI configuration saved successfully",
-      settings: saved,
+      settings: sanitizedSettings,
     });
   } catch (error: any) {
     console.error("Settings API error:", error);

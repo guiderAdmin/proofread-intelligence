@@ -12,12 +12,24 @@ export async function GET() {
   try {
     await connectDb();
     await recoverStalePages();
+    let configuredModel = "";
+    let configuredProvider = "";
+    try {
+      const SystemSetting = (await import("@/server/models/SystemSetting.js")).default;
+      const setting: any = await SystemSetting.findOne({ key: "ai_config" }).lean();
+      configuredModel = setting?.activeModel || setting?.model || "";
+      configuredProvider = setting?.activeProvider || setting?.provider || "";
+    } catch {}
+
+    const provider = configuredProvider || currentProvider();
+    const model = resolveModel(configuredModel);
+
     return NextResponse.json({
       ok: true,
       mongo: mongoReady(),
       ready: mongoReady() && hasAnyKey(),
-      provider: currentProvider(),
-      model: resolveModel(),
+      provider,
+      model,
       queue: getQueueState(),
       storage: await getStorageQuotaInfo(),
     });

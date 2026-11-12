@@ -506,7 +506,7 @@ export default function ProofreaderFlow() {
       severityCounts,
       issues: normalized,
       perPage: backendPages,
-      model: book.analysisModel || "gemini-3.6-flash",
+      model: book.model || book.analysisModel || "gemini-3.6-flash",
     };
   };
 
@@ -556,6 +556,7 @@ export default function ProofreaderFlow() {
           setPages(backendPages.map((page: any) => ({
             page_number: page.pageNumber,
             image_url: page.imageUrl,
+            hasImage: page.hasImage,
           })));
           const liveData = buildResponse(live.book, backendPages);
           setResponseData(liveData);
@@ -629,7 +630,7 @@ export default function ProofreaderFlow() {
           : Math.min(99, Math.max(1, Math.round(((indexed * 0.25 + (done + failed) * 0.75) / expected) * 100)))
         : 0;
       setProgress(calcProgress);
-      setPages(backendPages.map((page: any) => ({ page_number: page.pageNumber, image_url: page.imageUrl })));
+      setPages(backendPages.map((page: any) => ({ page_number: page.pageNumber, image_url: page.imageUrl, hasImage: page.hasImage })));
       setResponseData(data);
       const restoredIssues = mergeLiveIssues(data.issues, sameBook ? latestIssuesRef.current : [], fetchedReviewVersion);
       setIssues(mergeRefined(restoredIssues));
@@ -892,6 +893,7 @@ export default function ProofreaderFlow() {
         setPages(backendPages.map((page: any) => ({
           page_number: page.pageNumber,
           image_url: page.imageUrl,
+          hasImage: page.hasImage,
         })));
         // Show issues incrementally as each page completes — don't wait for 100%
         if (done > 0 && liveBook.status !== "done") {
@@ -1614,6 +1616,7 @@ export default function ProofreaderFlow() {
         sidebarActiveTab={sidebarActiveTab}
         setSidebarActiveTab={setSidebarActiveTab}
         selectedFile={selectedFile}
+        bookId={activeJobId}
         totalPages={totalPages}
         currentPage={currentPage}
         setCurrentPage={setCurrentPage}
@@ -1860,6 +1863,7 @@ export default function ProofreaderFlow() {
                       <ReviewStage
                         key={activeJobId || "no-project"}
                         selectedFile={selectedFile}
+                        bookId={activeJobId}
                         issues={issues} setIssues={setIssues} customMarks={customMarks} setCustomMarks={setCustomMarks}
                         currentPage={currentPage} setCurrentPage={setCurrentPage} activeIssueId={activeIssueId}
                         setActiveIssueId={setActiveIssueId} pages={pages} onNext={() => setStage("export")}

@@ -117,7 +117,14 @@ class NapiCanvasFactory {
 
 const canvasFactory = new NapiCanvasFactory();
 
-const pdfjsDir = path.join(process.cwd(), "node_modules", "pdfjs-dist");
+import { createRequire } from "module";
+const requireModule = createRequire(import.meta.url);
+let pdfjsDir;
+try {
+  pdfjsDir = path.dirname(requireModule.resolve("pdfjs-dist/package.json"));
+} catch {
+  pdfjsDir = path.join(process.cwd(), "node_modules", "pdfjs-dist");
+}
 
 function standardFontDataUrl() {
   return path.join(pdfjsDir, "standard_fonts") + path.sep;
@@ -133,8 +140,9 @@ export async function openPdf(filePath) {
   const task = (getDocument || pdfjs.getDocument)({
     data,
     disableWorker: true,
-    isEvalSupported: false,
-    useSystemFonts: true,
+    isEvalSupported: true,
+    disableFontFace: true,
+    useSystemFonts: false,
     verbosity: 0,
     canvasFactory,
     standardFontDataUrl: standardFontDataUrl(),
