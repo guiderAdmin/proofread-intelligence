@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "crypto";
 import { NextResponse } from "next/server";
-import { assertSameOrigin, apiError, HttpError, readJsonBody } from "@/server/http.js";
-import { safePdfName, MAX_PDF_BYTES, MAX_PDF_PARTS, assertStorageQuotaAvailable } from "@/server/storage.js";
+import { assertSameOrigin, apiError, HttpError, readJsonBody } from "@shared/server/http.js";
+import { safePdfName, MAX_PDF_BYTES, MAX_PDF_PARTS, assertStorageQuotaAvailable } from "@shared/server/storage.js";
 
 export const runtime = "nodejs";
 

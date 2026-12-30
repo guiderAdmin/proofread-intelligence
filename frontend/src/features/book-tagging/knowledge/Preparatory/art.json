@@ -1,0 +1,69 @@
+{
+  "file_type": "ncf_cg_subject",
+  "stage": "Middle",
+  "subject": "Art – Learning Standard 1",
+  "version": "1.0",
+  "description": "NCF Curricular Goals and Competency Framework",
+  "goals": [
+    {
+      "goal_id": "CG-1",
+      "goal_name": "Artistic Exploration and Self-Expression",
+      "description": "Develops openness to explore and express themselves through various Art forms",
+      "competencies": [
+        {
+          "code": "C-1.1",
+          "text_en": "Expresses confidently their personal and everyday life experiences through various Visual Art forms"
+        },
+        {
+          "code": "C-1.2",
+          "text_en": "Demonstrates flexibility in the process of collaboratively developing Visual Arts practice"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-2",
+      "goal_name": "Imagination, Creativity and Social Awareness",
+      "description": "Applies their imagination and creativity to explore alternative ideas through the Arts",
+      "competencies": [
+        {
+          "code": "C-2.1",
+          "text_en": "Creates visual artwork based on situations or stories that challenge stereotypes observed in their surroundings (such as gender roles)"
+        },
+        {
+          "code": "C-2.2",
+          "text_en": "Connects visual imagery, symbols, and visual metaphors with personal experiences, emotions, and imaginations"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-3",
+      "goal_name": "Artistic Elements, Processes and Techniques",
+      "description": "Understands and applies artistic elements, processes, and techniques",
+      "competencies": [
+        {
+          "code": "C-3.1",
+          "text_en": "Demonstrates care and makes informed choices while using various materials, tools, and techniques in the Visual Arts"
+        },
+        {
+          "code": "C-3.2",
+          "text_en": "Refines ideas and techniques of visual expression from the stage of planning to the final presentation, and reviews the entire process"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-4",
+      "goal_name": "Regional Arts and Cultural Appreciation",
+      "description": "Acquaints themselves with a range of aesthetic sensibilities in regional Arts and cultural practices",
+      "competencies": [
+        {
+          "code": "C-4.1",
+          "text_en": "Demonstrates familiarity with various local and regional forms of Art"
+        },
+        {
+          "code": "C-4.2",
+          "text_en": "Describes the life and work of a few visual artists in their region and across India"
+        }
+      ]
+    }
+  ]
+}

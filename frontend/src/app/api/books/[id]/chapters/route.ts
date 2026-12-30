@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectDb } from "@/server/db.js";
-import ChapterContext from "../../../../../../feature/chapter-context/server/ChapterContext.js";
-import { tick } from "@/server/services/queue.js";
+import { connectDb } from "@shared/server/db.js";
+import ChapterContext from "@/features/chapter-context/server/ChapterContext.js";
+import { tick } from "@features/proofreader/server/services/queue.js";
 
 export const runtime = "nodejs";
 
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest, context: { params: { id: string
     const { id } = await context.params;
     
     // We import Book here to avoid circular dependencies if any
-    const Book = (await import("@/server/models/Book.js")).default;
+    const Book = (await import("@features/proofreader/server/models/Book.js")).default;
     
     const book = await Book.findById(id);
     if (!book) return NextResponse.json({ error: "Book not found" }, { status: 404 });

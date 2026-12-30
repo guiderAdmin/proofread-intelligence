@@ -1,0 +1,16 @@
+export { BookTaggingStudio } from "./components/BookTaggingStudio";
+export { TaggingDocumentPreview } from "./components/TaggingDocumentPreview";
+export { TaggingLeaderLine } from "./components/TaggingLeaderLine";
+export { ActivityAuditCard } from "./components/ActivityAuditCard";
+export { TaggingWorkspaceChrome } from "./components/TaggingWorkspaceChrome";
+export { ExtractActivitiesStage } from "./components/ExtractActivitiesStage";
+export { Step1PdfActivityMapper } from "./components/Step1PdfActivityMapper";
+export { AgentTracePanel } from "./components/AgentTracePanel";
+export { CoverageGapsStage } from "./components/CoverageGapsStage";
+export { ExportStage } from "./components/ExportStage";
+export { TaggingChatFeed } from "./components/TaggingChatFeed";
+export { PageTagsBadgeBar } from "./components/PageTagsBadgeBar";
+export { TaggingAuditorDrawer } from "./components/modals/TaggingAuditorDrawer";
+export { TagMemoryManagerModal } from "./components/modals/TagMemoryManagerModal";
+export { useBookTagging } from "./hooks/useBookTagging";
+export * from "./types";

@@ -1,0 +1,199 @@
+{
+  "file_type": "ncf_cg_subject",
+  "stage": "Middle",
+  "subject": "Mathematics",
+  "version": "1.0",
+  "description": "NCF Curricular Goals and Competency Framework",
+  "goals": [
+    {
+      "goal_id": "CG-1",
+      "goal_name": "Number Systems, Operations and Patterns",
+      "description": "Understands numbers and sets of numbers (whole numbers, fractions, integers, rational numbers, and real numbers), looks for patterns, and appreciates relationships between numbers",
+      "competencies": [
+        {
+          "code": "C-1.1",
+          "text_en": "Develops a sense for and an ability to manipulate (e.g., read, write, form, compare, estimate, and apply operations) and name (in words) large whole numbers of up to 20 digits, and expresses them in scientific notation using exponents and powers"
+        },
+        {
+          "code": "C-1.2",
+          "text_en": "Discovers, identifies, and explores patterns in numbers and describes rules for their formation (e.g., multiples of 7, powers of 3, prime numbers), and explains relations between different patterns"
+        },
+        {
+          "code": "C-1.3",
+          "text_en": "Learns about the inclusion of zero and negative quantities as numbers, and the arithmetic operations on them, as given by Brahmagupta"
+        },
+        {
+          "code": "C-1.4",
+          "text_en": "Explores and understands sets of numbers, such as whole numbers, fractions, integers, rational numbers, and real numbers, and their properties, and visualises them on the number line"
+        },
+        {
+          "code": "C-1.5",
+          "text_en": "Explores the idea of percentage and applies it to solve problems"
+        },
+        {
+          "code": "C-1.6",
+          "text_en": "Explores and applies fractions (both as ratios and in decimal form) in daily-life situations"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-2",
+      "goal_name": "Algebraic Thinking and Equations",
+      "description": "Understands the concepts of variable, constant, coefficient, expression, and (one-variable) equation, and uses these concepts to solve meaningful daily-life problems with procedural fluency",
+      "competencies": [
+        {
+          "code": "C-2.1",
+          "text_en": "Understands equality between numerical expressions and learns to check arithmetical equations"
+        },
+        {
+          "code": "C-2.2",
+          "text_en": "Extends the representation of a number in the form of a variable or an algebraic expression using a variable"
+        },
+        {
+          "code": "C-2.3",
+          "text_en": "Forms algebraic expressions using variables, coefficients, and constants and manipulates them through basic operations"
+        },
+        {
+          "code": "C-2.4",
+          "text_en": "Poses and solves linear equations to find the value of an unknown, including to solve puzzles and word problems"
+        },
+        {
+          "code": "C-2.5",
+          "text_en": "Develops own methods to solve puzzles and problems using algebraic thinking"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-3",
+      "goal_name": "Geometry and Geometric Reasoning",
+      "description": "Understands, formulates, and applies properties and theorems regarding simple geometric shapes (2D and 3D)",
+      "competencies": [
+        {
+          "code": "C-3.1",
+          "text_en": "Describes, classifies, and understands relationships among different types of two - and three-dimensional shapes using their defining properties/attributes"
+        },
+        {
+          "code": "C-3.2",
+          "text_en": "Outlines the properties of lines, angles, triangles, quadrilaterals, and polygons and applies them to solve related problems"
+        },
+        {
+          "code": "C-3.3",
+          "text_en": "Identifies attributes of three-dimensional shapes (cubes, parallelepipeds, cylinders, cones), works hands-on with material to construct these shapes, and also uses two-dimensional representations of three-dimensional objects to visualise and solve problems"
+        },
+        {
+          "code": "C-3.4",
+          "text_en": "Draws and constructs geometric shapes, such as lines, parallel lines, perpendicular lines, angles, and simple triangles, with specified properties using a compass and straightedge"
+        },
+        {
+          "code": "C-3.5",
+          "text_en": "Understands congruence and similarity as it applies to geometric shapes and identifies similar and congruent triangles"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-4",
+      "goal_name": "Perimeter, Area and Geometric Applications",
+      "description": "Develops understanding of perimeter and area for 2D shapes and uses them to solve day-to-day life problems",
+      "competencies": [
+        {
+          "code": "C-4.1",
+          "text_en": "Discovers, understands, and uses formulae to determine the area of a square, triangle, parallelogram, and trapezium and develops strategies to find the areas of composite 2D shapes"
+        },
+        {
+          "code": "C-4.2",
+          "text_en": "Learns the Baudhayana-Pythagoras theorem on the lengths of the sides of a right-angled triangle, and discovers a geometric proof using areas of squares erected on the sides of the triangle, and other related geometric constructions from the Sulba-Sutras"
+        },
+        {
+          "code": "C-4.3",
+          "text_en": "Constructs various designs (using tiling) on a plane surface using different 2D shapes and appreciates their appearances in art in India and around the world"
+        },
+        {
+          "code": "C-4.4",
+          "text_en": "Develops familiarity with the notion of fractal and identifies and appreciates the appearances of fractals in nature and art in India and around the world"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-5",
+      "goal_name": "Data Handling and Interpretation",
+      "description": "Collects, organises, represents (graphically and in tables), and interprets data/information from daily-life experiences",
+      "competencies": [
+        {
+          "code": "C-5.1",
+          "text_en": "Collects, organises, and interprets the data using measures of central tendencies such as average/mean, mode, and median"
+        },
+        {
+          "code": "C-5.2",
+          "text_en": "Selects, creates, and uses appropriate graphical representations (e.g., pictographs, bar graphs, histograms, line graphs, and pie charts) of data to make interpretations"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-6",
+      "goal_name": "Mathematical Reasoning and Communication",
+      "description": "Develops mathematical thinking and the ability to communicate mathematical ideas logically and precisely",
+      "competencies": [
+        {
+          "code": "C-6.1",
+          "text_en": "Applies both inductive and deductive logic to formulate definitions and conjectures, evaluate and produce convincing arguments/ proofs to turn these definitions and conjectures into theorems or correct statements, particularly in the areas of algebra, elementary number theory, and geometry"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-7",
+      "goal_name": "Mathematical Puzzles and Creative Strategies",
+      "description": "Engages with puzzles and mathematical problems and develops own creative methods and strategies to solve them",
+      "competencies": [
+        {
+          "code": "C-7.1",
+          "text_en": "Demonstrates creativity in discovering one’s own solutions to puzzles and other problems, and appreciates the work of others in finding their own, possibly different, solutions"
+        },
+        {
+          "code": "C-7.2",
+          "text_en": "Engages in and appreciates the artistry and aesthetics of puzzle-making and puzzle-solving"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-8",
+      "goal_name": "Computational Thinking and Algorithms",
+      "description": "Develops basic skills and capacities of computational thinking, namely, decomposition, pattern recognition, data representation, generalisation, abstraction, and algorithms in order to solve problems where such techniques of computational thinking are effective",
+      "competencies": [
+        {
+          "code": "C-8.1",
+          "text_en": "Approaches problems using programmatic thinking techniques such as iteration, symbolic representation, and logical operations and reformulates problems into series of ordered steps (i.e., algorithmic thinking)"
+        },
+        {
+          "code": "C-8.2",
+          "text_en": "Learns systematic counting and listing, systematic reasoning about counts and iterative patterns, and multiple data representations; learns to devise and follow algorithms, with an eye towards understanding correctness, effectiveness, and efficiency of algorithms"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-9",
+      "goal_name": "History and Development of Mathematics",
+      "description": "Knows and appreciates the development of mathematical ideas over a period of time and the contributions of past and modern mathematicians from India and across the world",
+      "competencies": [
+        {
+          "code": "C-9.1",
+          "text_en": "Recognises how concepts (like counting numbers, whole numbers, negative numbers, rational numbers, zero, concepts of algebra, geometry) evolved over a period of time in different civilisations."
+        },
+        {
+          "code": "C-9.2",
+          "text_en": "Knows and appreciates the contributions of specific Indian mathematicians (such as Baudhayana, Pingala, Aryabhata, Brahmagupta, Virahanka, Bhaskara, and Ramanujan)"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-10",
+      "goal_name": "Mathematics across Disciplines",
+      "description": "Knows about and appreciates the interaction of Mathematics with each of their other school subjects",
+      "competencies": [
+        {
+          "code": "C-10.1",
+          "text_en": "Recognises interaction of Mathematics with multiple subjects across Science, Social Science, Visual Arts, Music, Vocational Education, and Sports"
+        }
+      ]
+    }
+  ]
+}

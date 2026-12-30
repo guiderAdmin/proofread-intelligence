@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import Book from "@/server/models/Book.js";
-import Page from "@/server/models/Page.js";
-import { connectDb } from "@/server/db.js";
-import { apiError, HttpError, validateBookId } from "@/server/http.js";
-import { serializeBook } from "@/server/services/queue.js";
+import Book from "@features/proofreader/server/models/Book.js";
+import Page from "@features/proofreader/server/models/Page.js";
+import { connectDb } from "@shared/server/db.js";
+import { apiError, HttpError, validateBookId } from "@shared/server/http.js";
+import { serializeBook } from "@features/proofreader/server/services/queue.js";
 
 export const runtime = "nodejs";
 

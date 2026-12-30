@@ -13,8 +13,8 @@ const BASE = "/proofreader";
 const PORT = Number(process.env.SMOKE_PORT || 3197);
 const BUILD_DIR = ".next-smoke";
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-const env = { ...process.env, NODE_ENV: "production", NEXT_PUBLIC_BASE_PATH: BASE, PROOFDESK_BUILD_DIR: BUILD_DIR,
-  PROOFDESK_STORAGE_DIR: path.join(root, ".data", "smoke-uploads"), NEXT_TELEMETRY_DISABLED: "1" };
+const env = { ...process.env, NODE_ENV: "production", NEXT_PUBLIC_BASE_PATH: BASE, PROOFREADER_BUILD_DIR: BUILD_DIR,
+  PROOFREADER_STORAGE_DIR: path.join(root, ".data", "smoke-uploads"), NEXT_TELEMETRY_DISABLED: "1" };
 
 const failures = [];
 const check = (name, ok, detail = "") => {
@@ -63,7 +63,7 @@ try {
   check("pdf.js worker reachable", worker.ok, `HTTP ${worker.status}`);
 
   // Full chunked upload flow, exactly as ProofreaderFlow.tsx performs it.
-  const pdf = Buffer.from("%PDF-1.4\n% proofdesk smoke test\n");
+  const pdf = Buffer.from("%PDF-1.4\n% proofreader smoke test\n");
   const ticketRes = await post(`${BASE}/api/upload-url`,
     JSON.stringify({ filename: "smoke.pdf", contentType: "application/pdf", fileSize: pdf.length, baseId: "smoke", partIndex: 0 }),
     { "Content-Type": "application/json" });
@@ -76,7 +76,7 @@ try {
   form.append("public_id", ticket.publicId || "");
   const up = await post(`${BASE}/api/upload-local`, form);
   check("chunk upload accepted", up.ok, `HTTP ${up.status} ${(await up.text()).slice(0, 200)}`);
-  const stored = ticket.publicId && fs.existsSync(path.join(env.PROOFDESK_STORAGE_DIR, ticket.publicId));
+  const stored = ticket.publicId && fs.existsSync(path.join(env.PROOFREADER_STORAGE_DIR, ticket.publicId));
   check("chunk written to storage", Boolean(stored));
 
   const badForm = new FormData();
@@ -86,7 +86,7 @@ try {
   check("path traversal rejected", bad.status === 400, `HTTP ${bad.status}`);
 
   // Test local-image route with a real stored image
-  fs.writeFileSync(path.join(env.PROOFDESK_STORAGE_DIR, "smoke.jpg"), Buffer.from("fake-jpeg"));
+  fs.writeFileSync(path.join(env.PROOFREADER_STORAGE_DIR, "smoke.jpg"), Buffer.from("fake-jpeg"));
   const imgRes = await fetch(`${ORIGIN}${BASE}/api/local-image?id=smoke.jpg`);
   check("local-image serves stored images", imgRes.status === 200 && imgRes.headers.get("content-type") === "image/jpeg", `HTTP ${imgRes.status}`);
 
@@ -105,7 +105,7 @@ try {
   console.error(error);
 } finally {
   stop();
-  fs.rmSync(env.PROOFDESK_STORAGE_DIR, { recursive: true, force: true });
+  fs.rmSync(env.PROOFREADER_STORAGE_DIR, { recursive: true, force: true });
 }
 
 if (failures.length) {

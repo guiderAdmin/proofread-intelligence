@@ -1,8 +1,8 @@
 // Optional persistent worker. Uses the same Mongo claims as browser requests.
 const {loadEnvConfig}=require("@next/env");loadEnvConfig(process.cwd(),false);
 (async()=>{
-  const {connectDb}=await import("../src/server/db.js");
-  const {runWorkerSlice,recoverWorkerOnStartup}=await import("../src/server/services/queue.js");
+  const {connectDb}=await import("../src/shared/server/db.js");
+  const {runWorkerSlice,recoverWorkerOnStartup}=await import("../src/features/proofreader/server/services/queue.js");
   let stopped=false;process.on("SIGTERM",()=>{stopped=true;});process.on("SIGINT",()=>{stopped=true;});
   await connectDb();
   await recoverWorkerOnStartup();

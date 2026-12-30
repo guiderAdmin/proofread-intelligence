@@ -26,8 +26,11 @@
       "@/*": [
         "./src/*"
       ],
-      "@feature/*": [
-        "./feature/*"
+      "@features/*": [
+        "./src/features/*"
+      ],
+      "@shared/*": [
+        "./src/shared/*"
       ]
     }
   },

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { connectDb, mongoReady } from "@/server/db.js";
-import { apiError } from "@/server/http.js";
-import { currentProvider, hasAnyKey, resolveModel } from "@/server/services/gemini.js";
-import { getQueueState, recoverStalePages } from "@/server/services/queue.js";
-import { getStorageQuotaInfo } from "@/server/storage.js";
+import { connectDb, mongoReady } from "@shared/server/db.js";
+import { apiError } from "@shared/server/http.js";
+import { currentProvider, hasAnyKey, resolveModel } from "@features/proofreader/server/services/gemini.js";
+import { getQueueState, recoverStalePages } from "@features/proofreader/server/services/queue.js";
+import { getStorageQuotaInfo } from "@shared/server/storage.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export async function GET() {
     let configuredModel = "";
     let configuredProvider = "";
     try {
-      const SystemSetting = (await import("@/server/models/SystemSetting.js")).default;
+      const SystemSetting = (await import("@features/settings/server/SystemSetting.js")).default;
       const setting: any = await SystemSetting.findOne({ key: "ai_config" }).lean();
       configuredModel = setting?.activeModel || setting?.model || "";
       configuredProvider = setting?.activeProvider || setting?.provider || "";
@@ -34,6 +34,6 @@ export async function GET() {
       storage: await getStorageQuotaInfo(),
     });
   } catch (error) {
-    return apiError(error, "ProofDesk backend is not ready");
+    return apiError(error, "Proofreader backend is not ready");
   }
 }

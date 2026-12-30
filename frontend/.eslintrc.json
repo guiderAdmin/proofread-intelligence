@@ -4,8 +4,8 @@
   "overrides": [
     {
       "files": [
-        "src/server/**/*.js",
-        "feature/**/server/**/*.js",
+        "src/shared/server/**/*.js",
+        "src/features/**/server/**/*.js",
         "next.config.mjs",
         "tests/**/*.mjs",
         "scripts/**/*"

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import Book from "@/server/models/Book.js";
-import Page from "@/server/models/Page.js";
-import { connectDb } from "@/server/db.js";
-import { assertSameOrigin, apiError, HttpError, readJsonBody, validateBookId, validateCustomMarks } from "@/server/http.js";
-import { removeBookFiles, serializeBook, serializePage, tick } from "@/server/services/queue.js";
-import { deleteAgentSession } from "../../../../../feature/agentic-bot/server/knowledge.js";
+import Book from "@features/proofreader/server/models/Book.js";
+import Page from "@features/proofreader/server/models/Page.js";
+import { connectDb } from "@shared/server/db.js";
+import { assertSameOrigin, apiError, HttpError, readJsonBody, validateBookId, validateCustomMarks } from "@shared/server/http.js";
+import { removeBookFiles, serializeBook, serializePage, tick } from "@features/proofreader/server/services/queue.js";
+import { deleteAgentSession } from "@/features/agentic-bot/server/knowledge.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

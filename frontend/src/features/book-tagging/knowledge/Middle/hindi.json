@@ -1,0 +1,103 @@
+{
+  "file_type": "ncf_cg_subject",
+  "stage": "Middle",
+  "subject": "Hindi",
+  "version": "1.0",
+  "description": "NCF Curricular Goals and Competency Framework",
+  "goals": [
+    {
+      "goal_id": "CG-1",
+      "goal_name": "Independent Reading and Comprehension",
+      "description": "Develops independent reading comprehension and summarising skills by engaging with a variety of texts (stories, poems, extracts of plays, essays, articles, news reports) and shows interest in reading books",
+      "competencies": [
+        {
+          "code": "C-1.1",
+          "text_en": "Applies varied comprehension strategies (inferring, predicting) to understand different texts"
+        },
+        {
+          "code": "C-1.2",
+          "text_en": "Identifies main points, summarises after a careful reading of the text, and responds coherently"
+        },
+        {
+          "code": "C-1.3",
+          "text_en": "Identifies and appreciates the main idea in the various texts"
+        },
+        {
+          "code": "C-1.4",
+          "text_en": "Shows interest in choosing and reading a variety of books"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-2",
+      "goal_name": "Writing Thoughts, Feelings and Experiences",
+      "description": "Attains the ability to write about thoughts, feelings, and experiences of social events (e.g., village fairs, festivals, occasions,etc.)",
+      "competencies": [
+        {
+          "code": "C-2.1",
+          "text_en": "Uses writing strategies, such as sequencing ideas, identifying headings/sub-headings and forming clear beginning, ending, and paragraphs"
+        },
+        {
+          "code": "C-2.2",
+          "text_en": "Expresses experiences, emotions, and critiques on various aspects of their surroundings in writing"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-3",
+      "goal_name": "Purposeful Written Communication",
+      "description": "Develops the capacity for effective communication using language skills for questioning, describing, analysing, and responding",
+      "competencies": [
+        {
+          "code": "C-3.1",
+          "text_en": "Writes different kinds of letters and essays using appropriate style and registers for different audiences and purposes"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-4",
+      "goal_name": "Literary Forms and Devices",
+      "description": "Explores different literary devices and forms of literature",
+      "competencies": [
+        {
+          "code": "C-4.1",
+          "text_en": "Identifies and appreciates different forms of literature (samples of prose, poetry, and drama)"
+        },
+        {
+          "code": "C-4.2",
+          "text_en": "Identifies literary devices, such as simile, metaphor, personification (alankaras), hyperbole (athishayokthi), and alliteration (anuprasa), by reading a variety of literature and uses in writing"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-5",
+      "goal_name": "Grammar and Language Structure",
+      "description": "Develops the ability to recognise basic linguistic aspects (word and sentence structure) and uses them in oral and written expression",
+      "competencies": [
+        {
+          "code": "C-5.1",
+          "text_en": "Uses appropriate grammar and structure in their writing"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-6",
+      "goal_name": "Language Features and Wordplay",
+      "description": "Develops appreciation the distinctive features of the language, including its alphabet and script, sounds, rhymes, puns, and other wordplays and games unique to the language",
+      "competencies": [
+        {
+          "code": "C-6.1",
+          "text_en": "Understands the phonetics and script of the language, the number of vowels and consonants, and how they interact and are used"
+        },
+        {
+          "code": "C-6.2",
+          "text_en": "Engages in the use of puns, rhymes, alliteration, and other wordplays in the language to make speech and writing more interesting and enjoyable"
+        },
+        {
+          "code": "C-6.3",
+          "text_en": "Becomes familiar with some of the major word games in the language (e.g., palindromes, spoonerisms, sentences without given letters or sounds, riddles, jokes, Antakshari, anagrams, crosswords, etc.)"
+        }
+      ]
+    }
+  ]
+}

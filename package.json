@@ -1,8 +1,11 @@
 {
-  "name": "proofdesk-workspace",
+  "name": "proofreader-workspace",
   "version": "1.0.0",
   "private": true,
-  "description": "ProofDesk - 100% Self-Hosted Automated Book Proofreading Agent",
+  "description": "Proofreader - 100% Self-Hosted Automated Book Proofreading Agent",
+  "workspaces": [
+    "frontend"
+  ],
   "scripts": {
     "deploy": "node scripts/deploy.mjs",
     "deploy:fast": "node scripts/deploy.mjs --fast",
@@ -10,6 +13,8 @@
     "dev": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
     "start": "npm --prefix frontend run start",
-    "test": "npm --prefix frontend test"
+    "test": "npm --prefix frontend test",
+    "tree": "node scripts/tree.mjs",
+    "worker": "npm --prefix frontend run worker"
   }
 }

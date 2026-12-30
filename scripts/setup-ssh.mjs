@@ -7,7 +7,7 @@ import os from "node:os";
 const HOST = process.env.DEPLOY_HOST || "192.168.1.100";
 const USER = process.env.DEPLOY_USER || "otto";
 
-console.log("\x1b[1m\x1b[36m🔑 ProofDesk SSH Key Setup for Passwordless Deploys\x1b[0m\n");
+console.log("\x1b[1m\x1b[36m🔑 Proofreader SSH Key Setup for Passwordless Deploys\x1b[0m\n");
 
 const sshDir = path.join(os.homedir(), ".ssh");
 const keyPath = path.join(sshDir, "id_ed25519");

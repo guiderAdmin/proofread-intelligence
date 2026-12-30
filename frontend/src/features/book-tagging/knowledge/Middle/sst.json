@@ -1,0 +1,173 @@
+{
+  "file_type": "ncf_cg_subject",
+  "stage": "Middle",
+  "subject": "Social Science (SST)",
+  "version": "1.0",
+  "description": "NCF Curricular Goals and Competency Framework",
+  "goals": [
+    {
+      "goal_id": "CG-1",
+      "goal_name": "Interpreting Sources and Data",
+      "description": "Comprehends and interprets sources related to different aspects of human life and makes meaningful interpretations",
+      "competencies": [
+        {
+          "code": "C-1.1",
+          "text_en": "Collects and interprets multiple sources of information (primary and secondary) to understand the historical, cultural, geographical, and socio-political aspects of human life"
+        },
+        {
+          "code": "C-1.2",
+          "text_en": "Represents and analyses data related to various aspects of human life given in the form of text, tables, charts, diagrams, and maps"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-2",
+      "goal_name": "Continuity and Change in Civilisations",
+      "description": "Explores the process of continuity and change in human civilisations through specific examples from their context and a few historical episodes",
+      "competencies": [
+        {
+          "code": "C-2.1",
+          "text_en": "Explains and analyses major changes in the past and their impact on society"
+        },
+        {
+          "code": "C-2.2",
+          "text_en": "Recognises elements of the continued prevalence of certain beliefs, relationships, practices, and activities in human society, notwithstanding major changes in society"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-3",
+      "goal_name": "Cause, Effect and Social Change",
+      "description": "Draws connections between the causes and effects of different social and historical events or episodes and connects them with the overall impact on human life",
+      "competencies": [
+        {
+          "code": "C-3.1",
+          "text_en": "Analyses the effect of various changes in early human society from nomadism to settled life and early civilisation (such as the emergence of agriculture, changes in food habits, basic technologies like construction, transport, pottery, metallurgy), and changes in human habitation, family structures and relationships, the nature of work, people’s sociocultural beliefs and concepts over time (e.g., ahimsa, and the fallout of major wars or invasions) that significantly impacted human societies"
+        },
+        {
+          "code": "C-3.2",
+          "text_en": "Identifies reasons behind harmony and conflict among social groups and communities, in their region and in other parts of the world, and their impact on human societies"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-4",
+      "goal_name": "Social, Cultural and Political Institutions",
+      "description": "Understands the functioning of social, cultural, and political institutions and their impact on society, and the way individuals and collectives shape these institutions",
+      "competencies": [
+        {
+          "code": "C-4.1",
+          "text_en": "Collects, organises, and interprets information about various social, cultural, economic, and political institutions in their vicinity and region, and realises its significance for human society"
+        },
+        {
+          "code": "C-4.2",
+          "text_en": "Assesses the influence of social, cultural, and political institutions on an individual/ group/ community/ society in general"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-5",
+      "goal_name": "Inequality, Inclusion and Justice",
+      "description": "Understands various forms of inequality and prejudice in society — from those prevalent in a family to those at a community/ regional/ national level — and also the initiatives and efforts at various levels to address these issues",
+      "competencies": [
+        {
+          "code": "C-5.1",
+          "text_en": "Identifies, explains, and raises questions about different forms of inequality, prejudice, and discrimination prevailing in one’s own family, locality, region, and national and global levels"
+        },
+        {
+          "code": "C-5.2",
+          "text_en": "Identifies, explains, and appreciates efforts (being) made at different levels through various (including social, cultural, economic, and political) mechanisms and institutions, and what individuals can do, to address these to ensure equity, inclusion, and justice"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-6",
+      "goal_name": "Resources, Environment and Livelihoods",
+      "description": "Understands the spatial distribution of resources (from local to global), their conservation, the interdependence between natural phenomena and human life, and their environmental and other implications",
+      "competencies": [
+        {
+          "code": "C-6.1",
+          "text_en": "Explains key natural phenomena such as climate, weather, ocean cycles, soil formation, the flow of rivers, and how they are spatially distributed"
+        },
+        {
+          "code": "C-6.2",
+          "text_en": "Identifies the distribution of resources such as water, agriculture, raw materials, and services across geographies"
+        },
+        {
+          "code": "C-6.3",
+          "text_en": "Analyses Indian perspectives on and efforts towards conservation and sustainability in society, and advocates the importance of the same, and what more needs to be done in these directions including in the context of global climate change"
+        },
+        {
+          "code": "C-6.4",
+          "text_en": "Correlates the existence of different patterns of livelihoods with different types of landforms, availability of resources, and climatic conditions and changes (in local, regional, national, and global contexts)"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-7",
+      "goal_name": "Indian Identity, Diversity and Heritage",
+      "description": "Appreciates the importance and meaning of being Indian (Bharatiya) by understanding (a) India’s rich past and present including its glorious cultural unity in diversity, pluralism, heritage, traditions, literature, art, architecture, philosophy, medicine, science, and other contributions to humanity, and (b) other integrating factors despite the geographical diversity of India",
+      "competencies": [
+        {
+          "code": "C-7.1",
+          "text_en": "Explains India’s unity in diversity by recognising commonalities in its rich and diverse cultural elements, languages, art, philosophical ideas, values, clothing, cuisines, traditions, festivals, trade, commerce, and health practices including ayurveda and yoga"
+        },
+        {
+          "code": "C-7.2",
+          "text_en": "Discovers the topographical diversity of the Indian landmass – from the semi-arid zone in the west and the areas of heavy rains in the north-east to the long coastal areas in the south and the snow-clad mountains in the north, as well as the rich biodiversity of the country"
+        },
+        {
+          "code": "C-7.3",
+          "text_en": "Appreciates India’s tradition of inclusion across communities and social groups, and its influence in vast parts of the world through its cultural elements"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-8",
+      "goal_name": "Constitution and Democratic Governance",
+      "description": "Understands and appreciates the process of development of the Constitution of India and upholds its importance to promote democratic values in Indian society",
+      "competencies": [
+        {
+          "code": "C-8.1",
+          "text_en": "Understands the need for a constitution for any country during the last few centuries – especially in a country such as India – and its deeper objectives"
+        },
+        {
+          "code": "C-8.2",
+          "text_en": "Explains the process of formation of the Indian Constitution and understands the ideas and ideals of the Indian national movement enshrined in it as well as those drawn from India’s civilisational heritage"
+        },
+        {
+          "code": "C-8.3",
+          "text_en": "Explains the working of the three tiers of local self-government and appreciates its significance in upholding democracy at the grassroot level"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-9",
+      "goal_name": "Economic Activities and Commerce",
+      "description": "Understands the processes of economic activities (production and consumption, trade, and commerce)",
+      "competencies": [
+        {
+          "code": "C-9.1",
+          "text_en": "Explains the key elements of trade and commerce (commodity, production, consumption, and capital) and its impact on individual life and society"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-10",
+      "goal_name": "India’s Contributions to Social Science",
+      "description": "Understands and appreciates the contributions of India through history and in the present times, to the overall field of Social Science, including the different disciplines that constitute it",
+      "competencies": [
+        {
+          "code": "C-10.1",
+          "text_en": "Knows and explains the significant contributions of India to all matters (concepts, explanations, methods) studied within the curriculum, in an integrated manner along with the particular matter – illustratively, understands the strengths of India’s democratic traditions through its history"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-11",
+      "goal_name": "Integrated Local, Regional and National Understanding",
+      "description": "In the curricular goals CG-1 to CG-10, there is a basic and adequate understanding of the history, geography, and culture of the locality, region, and country",
+      "competencies": []
+    }
+  ]
+}

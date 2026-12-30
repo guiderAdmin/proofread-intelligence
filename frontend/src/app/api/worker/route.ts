@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectDb } from "@/server/db.js";
-import { runWorkerSlice } from "@/server/services/queue.js";
-import { apiError, assertSameOrigin, HttpError, readJsonBody, validateBookId } from "@/server/http.js";
+import { connectDb } from "@shared/server/db.js";
+import { runWorkerSlice } from "@features/proofreader/server/services/queue.js";
+import { apiError, assertSameOrigin, HttpError, readJsonBody, validateBookId } from "@shared/server/http.js";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=300;

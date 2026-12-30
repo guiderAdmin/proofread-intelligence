@@ -1,26 +1,24 @@
 # CLAUDE.md - Project Standards & Instructions
 
-## Project Context
-ProofDesk is a chapter-aware PDF proofreading workspace built with Next.js, MongoDB, and Gemini AI.
+> **Unified Agent Protocol**: The master specification is in [AGENTS.md](file:///Users/guider/Desktop/Proofreader%20Agent/AGENTS.md).
+> **On-Demand Skills Rule**: Do NOT read all skill files at once. Only read the specific individual `.agents/skills/<name>/SKILL.md` required for the active task.
 
 ## Technical Standards
 - **Framework**: Next.js 14+ (App Router)
 - **Styling**: Tailwind CSS
 - **Database**: MongoDB (Mongoose)
-- **AI**: Google Gemini API
+- **AI**: Google Gemini API (`@google/genai`)
 - **PDF**: PDF.js / React-PDF
 
-## Critical Guidelines (Loaded from .claude/skills/)
-All development must adhere to the following project-specific skills:
-
-1. **Isolation Work**: NEVER modify code outside the requested feature scope without explicit safety checks. Protect existing functionality at all costs.
-2. **Architecture Integrity**: Follow the established PDF processing pipeline (Frontend -> API -> Worker -> DB).
-3. **Design System**: Use the design tokens and component patterns defined in `.claude/skills/design-system-skill.md`.
+## Skills Directory (`.agents/skills/` and `.claude/skills/`)
+The project contains the exact 18 Agent-Native skills:
+- `actions`, `adding-a-feature`, `agent-native-docs`, `agent-native-toolkit`, `build-an-app`, `client-side-routing`
+- `context-awareness`, `customizing-agent-native`, `delegate-to-agent`, `frontend-design`, `performance`, `real-time-sync`
+- `reliable-mutations`, `secrets`, `security`, `shadcn-ui`, `sharing`, `storing-data`
 
 ## Commands
-- `npm run dev`: Start development server (in `frontend/`)
+- `npm run dev`: Start development server (in `frontend/` or root)
+- `npm test`: Run the full 110-test unit and integration suite
 - `npm run build`: Build for production
 - `npm run worker`: Start the background processing worker
 - `npm run deploy`: Deploy to production via Docker Compose
-
-Refer to `.claude/README.md` for detailed skill documentation.

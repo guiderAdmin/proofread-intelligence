@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import Book from "@/server/models/Book.js";
-import { connectDb } from "@/server/db.js";
-import { apiError } from "@/server/http.js";
-import { serializeBook } from "@/server/services/queue.js";
+import Book from "@features/proofreader/server/models/Book.js";
+import { connectDb } from "@shared/server/db.js";
+import { apiError } from "@shared/server/http.js";
+import { serializeBook } from "@features/proofreader/server/services/queue.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
