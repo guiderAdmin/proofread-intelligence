@@ -1,0 +1,376 @@
+{
+  "file_type": "ncf_cg_subject",
+  "stage": "Foundational",
+  "subject": "All Subjects (Integrated)",
+  "version": "1.0",
+  "description": "NCF Curricular Goals and Competency Framework",
+  "goals": [
+    {
+      "goal_id": "CG-1",
+      "goal_name": "Physical Development, Health and Safety",
+      "description": "Develops habits that keep them healthy and safe",
+      "competencies": [
+        {
+          "code": "C-1.1",
+          "text_en": "Shows a liking for and understanding of nutritious food and does not waste food"
+        },
+        {
+          "code": "C-1.2",
+          "text_en": "Practises basic self-care and hygiene"
+        },
+        {
+          "code": "C-1.3",
+          "text_en": "Keeps school/classroom hygienic and organised"
+        },
+        {
+          "code": "C-1.4",
+          "text_en": "Practises safe use of material and simple tools"
+        },
+        {
+          "code": "C-1.5",
+          "text_en": "Shows awareness of safety in movements (e.g., walking, running, cycling, etc.) and acts appropriately"
+        },
+        {
+          "code": "C-1.6",
+          "text_en": "Understands unsafe situations and asks for help"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-2",
+      "goal_name": "Sensory Perception",
+      "description": "Develops sharpness in sensorial perceptions",
+      "competencies": [
+        {
+          "code": "C-2.1",
+          "text_en": "Differentiates between shapes, colours, and their shades"
+        },
+        {
+          "code": "C-2.2",
+          "text_en": "Develops visual memory for symbols and representations"
+        },
+        {
+          "code": "C-2.3",
+          "text_en": "Differentiates sounds and sound patterns by their pitch, volume, and tempo"
+        },
+        {
+          "code": "C-2.4",
+          "text_en": "Differentiates multiple smells and tastes"
+        },
+        {
+          "code": "C-2.5",
+          "text_en": "Develops discrimination in the sense of touch"
+        },
+        {
+          "code": "C-2.6",
+          "text_en": "Begins integrating sensorial perceptions to get a holistic awareness of their experiences"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-3",
+      "goal_name": "Physical Fitness and Motor Development",
+      "description": "Develops a fit and flexible body",
+      "competencies": [
+        {
+          "code": "C-3.1",
+          "text_en": "Shows coordination between sensorial perceptions and body movements in various activities"
+        },
+        {
+          "code": "C-3.2",
+          "text_en": "Shows balance, coordination, and flexibility in various physical activities"
+        },
+        {
+          "code": "C-3.3",
+          "text_en": "Shows precision and control in working with hands and fingers"
+        },
+        {
+          "code": "C-3.4",
+          "text_en": "Shows strength and endurance in carrying, walking, and running"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-4",
+      "goal_name": "Emotional Intelligence and Social Development",
+      "description": "Develops emotional intelligence, i.e., the ability to understand and manage their own emotions, and responds positively to social norms",
+      "competencies": [
+        {
+          "code": "C-4.1",
+          "text_en": "Starts recognising ‘self’ as an individual belonging to a family and community"
+        },
+        {
+          "code": "C-4.2",
+          "text_en": "Recognises different emotions and makes deliberate efforts to regulate them appropriately"
+        },
+        {
+          "code": "C-4.3",
+          "text_en": "Interacts comfortably with other children and adults"
+        },
+        {
+          "code": "C-4.4",
+          "text_en": "Shows cooperative behaviour with other children"
+        },
+        {
+          "code": "C-4.5",
+          "text_en": "Understands and responds positively to social norms in the classroom and school"
+        },
+        {
+          "code": "C-4.6",
+          "text_en": "Shows kindness and helpfulness to others (including animals, and plants) when they are in need"
+        },
+        {
+          "code": "C-4.7",
+          "text_en": "Understands and responds positively to different thoughts, preferences, and emotional needs of other children"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-5",
+      "goal_name": "Productive Work and Seva",
+      "description": "Develops a positive attitude towards productive work and service or ‘Seva’",
+      "competencies": [
+        {
+          "code": "C-5.1",
+          "text_en": "Engages in age-appropriate work at school and/or at home"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-6",
+      "goal_name": "Care for the Natural Environment",
+      "description": "Develops a positive regard for the natural environment around them",
+      "competencies": [
+        {
+          "code": "C-6.1",
+          "text_en": "Shows care for and joy in engaging with all life forms"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-7",
+      "goal_name": "Observation and Logical Thinking",
+      "description": "Makes sense of the world around through observation and logical thinking",
+      "competencies": [
+        {
+          "code": "C-7.1",
+          "text_en": "Observes and understands different categories of objects and the relationships between them"
+        },
+        {
+          "code": "C-7.2",
+          "text_en": "Observes and understands cause and effect relationships in nature by forming simple hypotheses and uses observations to explain their hypotheses"
+        },
+        {
+          "code": "C-7.3",
+          "text_en": "Uses appropriate tools and technology in daily life situations and for learning"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-8",
+      "goal_name": "Mathematical Understanding",
+      "description": "Develops mathematical understanding and abilities to recognise the world through quantities, shapes, and measures",
+      "competencies": [
+        {
+          "code": "C-8.1",
+          "text_en": "Sorts objects into groups and sub-groups based on more than one property"
+        },
+        {
+          "code": "C-8.2",
+          "text_en": "Identifies and implements simple patterns in their surroundings, shapes, and numbers"
+        },
+        {
+          "code": "C-8.3",
+          "text_en": "Counts up to 99 both forwards and backwards, and in groups of 5s, 10s, and 20s"
+        },
+        {
+          "code": "C-8.4",
+          "text_en": "Arranges numbers up to 99 in ascending and descending order"
+        },
+        {
+          "code": "C-8.5",
+          "text_en": "Recognises and uses numerals to represent quantities up to 99 with the understanding of decimal place value system"
+        },
+        {
+          "code": "C-8.6",
+          "text_en": "Performs addition and subtraction of 2-digit numbers fluently, using flexible strategies of composition and decomposition of both numerical and word problems"
+        },
+        {
+          "code": "C-8.7",
+          "text_en": "Recognises multiplication as repeated addition and division as equal sharing"
+        },
+        {
+          "code": "C-8.8",
+          "text_en": "Recognises, makes, and classifies basic geometric shapes, and their observable properties, and understands and explains the relative relation of objects in space"
+        },
+        {
+          "code": "C-8.9",
+          "text_en": "Selects appropriate tools and units to perform simple measurements of length, weight, and volume of objects in their immediate environment"
+        },
+        {
+          "code": "C-8.10",
+          "text_en": "Performs simple measurements of time in minutes, hours, days, weeks, and months"
+        },
+        {
+          "code": "C-8.11",
+          "text_en": "Performs simple transactions using money up to INR 100"
+        },
+        {
+          "code": "C-8.12",
+          "text_en": "Develops adequate and appropriate vocabulary for comprehending and expressing concepts and procedures related to quantities, shapes, space, and measurements"
+        },
+        {
+          "code": "C-8.13",
+          "text_en": "Formulates and solves simple mathematical problems related to quantities, shapes, space, and measurements"
+        },
+        {
+          "code": "C-8.14",
+          "text_en": "Feels confident and sees Mathematics as doable and worthwhile"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-9",
+      "goal_name": "Oral Communication in Two Languages",
+      "description": "Develops effective communication skills for day-to-day interactions in two languages¹",
+      "competencies": [
+        {
+          "code": "C-9.1",
+          "text_en": "Listens to and appreciates simple songs, rhymes, and poems"
+        },
+        {
+          "code": "C-9.2",
+          "text_en": "Creates simple songs and poems on their own"
+        },
+        {
+          "code": "C-9.3",
+          "text_en": "Converses fluently and can hold a meaningful conversation"
+        },
+        {
+          "code": "C-9.4",
+          "text_en": "Understands oral instructions for a complex task and gives clear oral instructions for the same to others"
+        },
+        {
+          "code": "C-9.5",
+          "text_en": "Comprehends narrated or read-out stories and identifies characters, storyline, and what the author wants to say"
+        },
+        {
+          "code": "C-9.6",
+          "text_en": "Narrates short stories with clear plot and characters"
+        },
+        {
+          "code": "C-9.7",
+          "text_en": "Knows and uses enough words to carry out day-to-day interactions effectively and can guess the meaning of new words by using existing vocabulary"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-10",
+      "goal_name": "Reading and Writing in Language 1",
+      "description": "Develops fluency in reading and writing in Language 1",
+      "competencies": [
+        {
+          "code": "C-10.1",
+          "text_en": "Develops phonological awareness and blends phonemes or syllables into words and segment words into phonemes or syllables"
+        },
+        {
+          "code": "C-10.2",
+          "text_en": "Understands the basic structure or format of a book, idea of words in print and direction in which they are printed, and recognises basic punctuation marks"
+        },
+        {
+          "code": "C-10.3",
+          "text_en": "Recognises all the letters of the alphabet (forms of Akshar) of the script, and uses this knowledge to read and write words"
+        },
+        {
+          "code": "C-10.4",
+          "text_en": "Reads stories and passages with accuracy and fluency, with appropriate pauses and voice modulation"
+        },
+        {
+          "code": "C-10.5",
+          "text_en": "Reads short stories and comprehends their meaning by identifying characters, storyline and what the author wants to say on their own"
+        },
+        {
+          "code": "C-10.6",
+          "text_en": "Reads short poems and begins to appreciate a poem for its choice of words and imagination"
+        },
+        {
+          "code": "C-10.7",
+          "text_en": "Reads and comprehends the meaning of short news items, instructions and recipes, and publicity material"
+        },
+        {
+          "code": "C-10.8",
+          "text_en": "Writes a paragraph to express their understanding and experiences"
+        },
+        {
+          "code": "C-10.9",
+          "text_en": "Shows interest in picking up and reading a variety of children’s books"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-11",
+      "goal_name": "Early Literacy in Language 2",
+      "description": "Begins to read and write in Language 2",
+      "competencies": [
+        {
+          "code": "C-11.1",
+          "text_en": "Develops phonological awareness and is able to blend phonemes or syllables into words and segment words into phonemes or syllables"
+        },
+        {
+          "code": "C-11.2",
+          "text_en": "Recognises most frequently occurring letters of the alphabet (forms of Akshar) of the script and uses this knowledge to read and write simple words and sentences"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-12",
+      "goal_name": "Aesthetic and Cultural Development through Arts",
+      "description": "Develops abilities and sensibilities in Visual and performing Arts and expresses their emotions through art in meaningful and joyful ways",
+      "competencies": [
+        {
+          "code": "C-12.1",
+          "text_en": "Explores and plays with a variety of materials and tools to create two-dimensional and three-dimensional artworks in varying sizes"
+        },
+        {
+          "code": "C-12.2",
+          "text_en": "Explores and plays with their own voice, body, space, and a variety of objects to create music, role-play, dance, and movement"
+        },
+        {
+          "code": "C-12.3",
+          "text_en": "Innovates and works imaginatively to express a range of ideas and emotions through the Arts"
+        },
+        {
+          "code": "C-12.4",
+          "text_en": "Works collaboratively in the Arts"
+        },
+        {
+          "code": "C-12.5",
+          "text_en": "Communicates and appreciates a variety of responses while creating and experiencing different forms of art, local culture, and heritage"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-13",
+      "goal_name": "Positive Learning Habits",
+      "description": "Develops habits of learning that allows them to engage actively in formal learning environments such as a school classroom",
+      "competencies": [
+        {
+          "code": "C-13.1",
+          "text_en": "Attention and intentional action: Acquire skills to plan, focus attention, and direct activities to achieve specific goals"
+        },
+        {
+          "code": "C-13.2",
+          "text_en": "Memory and mental flexibility: Develop adequate working memory, mental flexibility (to sustain or shift attention appropriately), and self-control (to resist impulsive actions or responses) that would assist them in learning in structured environments"
+        },
+        {
+          "code": "C-13.3",
+          "text_en": "Observation, wonder, curiosity, and exploration: Observes minute details of objects, wonders, and explores using various senses, tinkers with objects, asks questions"
+        },
+        {
+          "code": "C-13.4",
+          "text_en": "Classroom norms: Adopts and follows norms with agency and understanding"
+        }
+      ]
+    }
+  ]
+}

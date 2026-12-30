@@ -1,4 +1,4 @@
-src/server/models/*.js
-src/server/services/*.js
+src/features/**/server/**/*.js
+src/shared/server/**/*.js
 tests/**
 scripts/**

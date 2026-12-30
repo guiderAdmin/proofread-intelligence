@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { WorkspaceProvider } from "@/context/WorkspaceContext";
+import { WorkspaceProvider } from "@shared/context/WorkspaceContext";
 
 export const metadata: Metadata = {
   title: "AI Proofreader Studio",

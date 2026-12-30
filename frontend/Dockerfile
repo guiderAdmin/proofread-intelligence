@@ -27,7 +27,7 @@ COPY . .
 ARG NEXT_PUBLIC_BASE_PATH=/proofreader
 ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV PROOFDESK_BUILD_DIR=.next
+ENV PROOFREADER_BUILD_DIR=.next
 RUN npm run build
 
 # Stage 3: Production runner (supports both Next.js web server and worker process)
@@ -38,7 +38,7 @@ ARG NEXT_PUBLIC_BASE_PATH=/proofreader
 ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV PROOFDESK_BUILD_DIR=.next
+ENV PROOFREADER_BUILD_DIR=.next
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 ENV TESSERACT_CMD=tesseract
@@ -59,9 +59,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # Full node_modules from deps to guarantee worker packages (@google/genai, pdf-lib, mongoose) are present
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 
-# Application source code, scripts, and feature modules needed by worker.cjs
+# Application source code and scripts needed by worker.cjs
 COPY --from=builder --chown=nextjs:nodejs /app/src ./src
-COPY --from=builder --chown=nextjs:nodejs /app/feature ./feature
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 
 USER nextjs

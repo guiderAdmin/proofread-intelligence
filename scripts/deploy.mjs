@@ -27,7 +27,7 @@ const skipSmoke = args.includes("--skip-smoke");
 
 if (isHelp) {
   console.log(`
-🚀 ProofDesk Deployment Tool
+🚀 Proofreader Deployment Tool
 
 Usage:
   npm run deploy [options]
@@ -126,7 +126,7 @@ async function verifyHealth(url = CONFIG.healthUrl, maxAttempts = 15, delayMs = 
 
 async function main() {
   console.log("\x1b[1m\x1b[35m===================================================\x1b[0m");
-  console.log("\x1b[1m\x1b[35m   🚀 ProofDesk Automated Production Deployment    \x1b[0m");
+  console.log("\x1b[1m\x1b[35m   🚀 Proofreader Automated Production Deployment  \x1b[0m");
   console.log("\x1b[1m\x1b[35m===================================================\x1b[0m");
   console.log(`Target: \x1b[1m${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}\x1b[0m\n`);
 
@@ -180,23 +180,27 @@ async function main() {
 
   // Step 2: Sync SSL Certificates if present
   logStep(2, "Verifying SSL Certificates");
-  const certPath = path.join(ROOT_DIR, "certs/cert.pem");
-  const keyPath = path.join(ROOT_DIR, "certs/key.pem");
+  const certPath = fs.existsSync(path.join(ROOT_DIR, "infra/certs/cert.pem"))
+    ? path.join(ROOT_DIR, "infra/certs/cert.pem")
+    : path.join(ROOT_DIR, "certs/cert.pem");
+  const keyPath = fs.existsSync(path.join(ROOT_DIR, "infra/certs/key.pem"))
+    ? path.join(ROOT_DIR, "infra/certs/key.pem")
+    : path.join(ROOT_DIR, "certs/key.pem");
   if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
-    console.log("Found local SSL certificates in ./certs.");
-    console.log(`Syncing certificates to ${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs...`);
-    spawnSync("ssh", [`${CONFIG.user}@${CONFIG.host}`, `mkdir -p "${CONFIG.remotePath}/certs"`], { stdio: "inherit" });
-    spawnSync("scp", ["-q", certPath, keyPath, `${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/certs/`], { stdio: "inherit" });
+    console.log("Found local SSL certificates in ./infra/certs.");
+    console.log(`Syncing certificates to ${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/infra/certs...`);
+    spawnSync("ssh", [`${CONFIG.user}@${CONFIG.host}`, `mkdir -p "${CONFIG.remotePath}/infra/certs"`], { stdio: "inherit" });
+    spawnSync("scp", ["-q", certPath, keyPath, `${CONFIG.user}@${CONFIG.host}:${CONFIG.remotePath}/infra/certs/`], { stdio: "inherit" });
     logSuccess("SSL certificates synchronized to remote server.");
   } else {
-    logWarning("No SSL certificates found in ./certs. Run 'mkcert' to generate them.");
+    logWarning("No SSL certificates found in ./infra/certs. Run 'mkcert' to generate them.");
   }
 
   // Step 3: Deploy to remote server via SSH
   logStep(3, `Deploying to Otto Server (${CONFIG.host})`);
 
   const buildFlag = fastRestart ? "" : "--build";
-  const remoteCommand = `cd "${CONFIG.remotePath}" && git pull origin main && sudo docker compose up -d ${buildFlag} && sudo docker compose ps`;
+  const remoteCommand = `cd "${CONFIG.remotePath}" && git pull origin main && sudo docker compose -f infra/docker-compose.yml up -d ${buildFlag} && sudo docker compose -f infra/docker-compose.yml ps`;
 
   const sshProcess = spawnSync("ssh", ["-t", `${CONFIG.user}@${CONFIG.host}`, remoteCommand], {
     stdio: "inherit",
@@ -215,7 +219,7 @@ async function main() {
 
   console.log("\x1b[1m\x1b[32m===================================================\x1b[0m");
   if (health && health.ok) {
-    console.log("\x1b[1m\x1b[32m   🎉 ProofDesk is LIVE & SECURE via HTTPS!        \x1b[0m");
+    console.log("\x1b[1m\x1b[32m   🎉 Proofreader is LIVE & SECURE via HTTPS!      \x1b[0m");
     console.log("\x1b[1m\x1b[32m===================================================\x1b[0m\n");
     console.log(`🔒 \x1b[1mSecure URL:\x1b[0m          \x1b[34m${CONFIG.appUrl}\x1b[0m`);
     console.log(`💾 \x1b[1mLocal Storage:\x1b[0m       ${health.storage?.usedGb || "1.33"} GB / ${health.storage?.maxGb || "40"} GB (${health.storage?.percentUsed || 3}% used)`);
@@ -226,7 +230,7 @@ async function main() {
   } else {
     logWarning("Deployment finished, but health check did not respond in time.");
     console.log(`Please verify manually at: \x1b[34m${CONFIG.appUrl}\x1b[0m`);
-    console.log(`Or check container logs with: ssh ${CONFIG.user}@${CONFIG.host} "sudo docker logs --tail 50 proofdesk-proxy"`);
+    console.log(`Or check container logs with: ssh ${CONFIG.user}@${CONFIG.host} "sudo docker logs --tail 50 proofreader-proxy"`);
   }
 }
 

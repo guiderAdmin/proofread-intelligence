@@ -1,0 +1,54 @@
+{
+  "file_type": "ncf_cg_subject",
+  "stage": "Preparatory",
+  "subject": "Computational Thinking and Artificial Intelligence",
+  "version": "1.0",
+  "description": "NCF Curricular Goals and Competency Framework",
+  "goals": [
+    {
+      "goal_id": "CG-1",
+      "goal_name": "Basic Problem-Solving and Procedural Fluency",
+      "description": "Develops basic problem-solving skills with procedural fluency to solve daily-life problems, as a step towards CT.",
+      "competencies": [
+        {
+          "code": "C-1.1",
+          "text_en": "Solves puzzles and daily-life problems through visual representations, interpreting the texts and analysing the given information."
+        },
+        {
+          "code": "C-1.2",
+          "text_en": "Solve problems and understand complex ideas by identifying patterns, applying patterns to new cases, rules, and relationships in abstract, non-verbal information (shapes, symbols, diagrams)."
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-2",
+      "goal_name": "Analytical Thinking, Verbal and Visual Reasoning",
+      "description": "Develop basic capacities of analytical thinking, verbal, and visual reasoning.",
+      "competencies": [
+        {
+          "code": "C-2.1",
+          "text_en": "Learns to systematically count and list all permutations or combinations given a constraint, in simple situations. (e.g., how to form a committee of two people from a group of five people)."
+        },
+        {
+          "code": "C-2.2",
+          "text_en": "Selects appropriate methods and tools for computing simple data, such as mental computation, estimation, or paper and pencil calculation, in accordance with the context."
+        },
+        {
+          "code": "C-2.3",
+          "text_en": "Makes connections among concepts, procedures, and representations in problem-solving contexts."
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-3",
+      "goal_name": "Basic Computer Concepts (Hardware and Software)",
+      "description": "Demonstrate understanding of basic computer concepts, including hardware and software.",
+      "competencies": [
+        {
+          "code": "C-3.1",
+          "text_en": "Develops familiarity with parts of a computer, input/output devices, file management, internet safety, educational software, and block-based coding (e.g. Scratch)."
+        }
+      ]
+    }
+  ]
+}

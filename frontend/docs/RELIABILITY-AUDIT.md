@@ -1,4 +1,4 @@
-# ProofDesk reliability audit — 7 October 2026
+# Proofreader reliability audit — 7 October 2026
 
 ## Scope and verified result
 

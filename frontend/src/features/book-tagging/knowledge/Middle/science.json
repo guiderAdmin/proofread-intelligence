@@ -1,0 +1,180 @@
+{
+  "file_type": "ncf_cg_subject",
+  "stage": "Middle",
+  "subject": "Science",
+  "version": "1.0",
+  "description": "NCF Curricular Goals and Competency Framework",
+  "goals": [
+    {
+      "goal_id": "CG-1",
+      "goal_name": "Matter and Its Properties",
+      "description": "Explores the world of matter and its constituents, properties, and behaviour",
+      "competencies": [
+        {
+          "code": "C-1.1",
+          "text_en": "Classifies matter based on observable physical (solid, liquid, gas, shape, volume, density, transparent, opaque, translucent, magnetic, non-magnetic, conducting, non-conducting) and chemical (pure, impure; acid, base; metal, non-metal; element, compound) characteristics"
+        },
+        {
+          "code": "C-1.2",
+          "text_en": "Describes changes in matter (physical and chemical) and uses particulate nature to represent the properties of matter and the changes"
+        },
+        {
+          "code": "C-1.3",
+          "text_en": "Explains the importance of measurement and measures physical properties of matter (such as volume, weight, temperature, density) in indigenous, non-standard and standard units using simple instruments"
+        },
+        {
+          "code": "C-1.4",
+          "text_en": "Observes and explains the phenomena caused due to differences in pressure, temperature, and density (e.g., breathing, sinking-floating, water pumps in homes, cooling of things, formation of winds)"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-2",
+      "goal_name": "Physical Phenomena and the Universe",
+      "description": "Explores the physical world in scientific and mathematical terms",
+      "competencies": [
+        {
+          "code": "C-2.1",
+          "text_en": "Describes one-dimensional motion (uniform, nonuniform, horizontal, vertical) using physical measurements (position, speed, and changes in speed) through mathematical and diagrammatic representations"
+        },
+        {
+          "code": "C-2.2",
+          "text_en": "Describes how electricity works through manipulating different elements in simple circuits and demonstrates the heating and magnetic effects of electricity"
+        },
+        {
+          "code": "C-2.3",
+          "text_en": "Describes the properties of a magnet (natural and artificial; Earth as a magnet)"
+        },
+        {
+          "code": "C-2.4",
+          "text_en": "Demonstrates rectilinear propagation of light from different sources (natural, artificial, reflecting surfaces), verifies the laws of reflection through manipulation of light sources and objects and the use of apparatus and artefacts (such as plane and curved mirrors, pinhole camera, kaleidoscope, periscope)"
+        },
+        {
+          "code": "C-2.5",
+          "text_en": "Observes and identifies celestial objects (stars, planets, natural and artificial satellites, constellations, comets) in the night sky using a simple telescope and images/ photographs, and explains their role in navigation, calendars, and other phenomena (phases of the moon, eclipse, life on earth)"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-3",
+      "goal_name": "Living World and Life Conditions",
+      "description": "Explores the living world in scientific terms",
+      "competencies": [
+        {
+          "code": "C-3.1",
+          "text_en": "Describes the diversity of living things observed in the natural surroundings (insects, earthworms, snails, birds, mammals, reptiles, spiders, diverse plants, and fungi), including at a smaller scale (microscopic organisms)"
+        },
+        {
+          "code": "C-3.2",
+          "text_en": "Distinguishes the characteristics of living organisms (need for nutrition, growth and development, need for respiration, response to stimuli, reproduction, excretion, cellular organisation) from non-living things"
+        },
+        {
+          "code": "C-3.3",
+          "text_en": "Analyses patterns of relationships between living organisms and their environments in terms of dependence on and response to each other"
+        },
+        {
+          "code": "C-3.4",
+          "text_en": "Explains the conditions suitable for sustaining life on Earth and other planets (atmosphere; suitable temperature-pressure, light; properties of water)"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-4",
+      "goal_name": "Health, Hygiene and Well-Being",
+      "description": "Understands the components of health, hygiene, and wellbeing",
+      "competencies": [
+        {
+          "code": "C-4.1",
+          "text_en": "Undertakes a nutrition-based analysis of food components with special reference to Indian culinary practices and modern understanding of nutrition, and explains the effect of nutrition on health"
+        },
+        {
+          "code": "C-4.2",
+          "text_en": "Examines different dimensions of diversity of food — sources, nutrients, climatic conditions, diets"
+        },
+        {
+          "code": "C-4.3",
+          "text_en": "Describes biological changes (growth, hormonal) during adolescence, and measures to ensure overall well-being"
+        },
+        {
+          "code": "C-4.4",
+          "text_en": "Recognises and discusses substance abuse, viewing school as a safe space to raise these concerns"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-5",
+      "goal_name": "Science, Technology and Society",
+      "description": "Understands the interface of Science, Technology, and Society",
+      "competencies": [
+        {
+          "code": "C-5.1",
+          "text_en": "Illustrates how Science and Technology can help to improve the quality of human life (health care, communication, transportation, food security, mitigation of climate change, judicious consumption of resources, applications of artificial satellites) as well as some of the harmful uses of science in history"
+        },
+        {
+          "code": "C-5.2",
+          "text_en": "Shares views on news and articles related to the impact that Science/Technology and society have on each other"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-6",
+      "goal_name": "Scientific Knowledge and Inquiry",
+      "description": "Explores the nature and processes of Science through engaging with the evolution of scientific knowledge and conducting scientific inquiry",
+      "competencies": [
+        {
+          "code": "C-6.1",
+          "text_en": "Illustrates how scientific knowledge and ideas have changed over time (description of motion of objects and planets, spontaneous generation of life, number of planets) and identifies the scientific values that are inherent and common across the evolution of scientific knowledge (scientific temper, Science as a collective endeavour, conserving biodiversity and ecosystems)"
+        },
+        {
+          "code": "C-6.2",
+          "text_en": "Formulates questions using scientific terminology (to identify possible causes for an event, patterns, or behaviour of objects) and collects data as evidence (through observation of the natural environment, design of simple experiments, or use of simple scientific instruments)"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-7",
+      "goal_name": "Scientific Communication and Modelling",
+      "description": "Communicates questions, observations, and conclusions related to Science",
+      "competencies": [
+        {
+          "code": "C-7.1",
+          "text_en": "Uses scientific vocabulary to communicate Science accurately in oral and written form, and through visual representation"
+        },
+        {
+          "code": "C-7.2",
+          "text_en": "Designs and builds simple models to demonstrate scientific concepts"
+        },
+        {
+          "code": "C-7.3",
+          "text_en": "Represents real world events and relationships through diagrams and simple mathematical representations"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-8",
+      "goal_name": "India’s Contributions to Science",
+      "description": "Understands and appreciates the contribution of India through history and the present times to the overall field of Science, including the disciplines that constitute it",
+      "competencies": [
+        {
+          "code": "C-8.1",
+          "text_en": "Knows and explains the significant contributions of India to all matters (concepts, explanations, methods) that are studied within the curriculum in an integrated manner"
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-9",
+      "goal_name": "Current Scientific Frontiers",
+      "description": "Develops awareness of the most current discoveries, ideas, and frontiers in all areas of scientific knowledge in order to appreciate that Science is ever evolving and that there are still many unanswered questions",
+      "competencies": [
+        {
+          "code": "C-9.1",
+          "text_en": "States concepts that represent the most current understanding of the matter being studied — ranging from mere familiarity to conceptual understanding of the matter as appropriate to the developmental stage of the students"
+        },
+        {
+          "code": "C-9.2",
+          "text_en": "States questions related to matters in the curriculum for which current scientific understanding is well recognised to be inadequate"
+        }
+      ]
+    }
+  ]
+}

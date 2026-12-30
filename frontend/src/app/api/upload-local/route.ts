@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
-import { assertSameOrigin, apiError, HttpError } from "@/server/http.js";
-import { storageRoot, validateUploadKey } from "@/server/storage.js";
+import { assertSameOrigin, apiError, HttpError } from "@shared/server/http.js";
+import { storageRoot, validateUploadKey } from "@shared/server/storage.js";
 
 export const runtime = "nodejs";
 

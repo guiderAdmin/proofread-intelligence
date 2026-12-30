@@ -10,8 +10,8 @@ function safeEqual(left: string, right: string) {
 }
 
 export function middleware(request: NextRequest) {
-  const expectedUser = process.env.PROOFDESK_BASIC_USER;
-  const expectedPassword = process.env.PROOFDESK_BASIC_PASSWORD;
+  const expectedUser = process.env.PROOFREADER_BASIC_USER;
+  const expectedPassword = process.env.PROOFREADER_BASIC_PASSWORD;
   if (!expectedUser || !expectedPassword) return NextResponse.next();
 
   const authorization = request.headers.get("authorization") || "";
@@ -31,7 +31,7 @@ export function middleware(request: NextRequest) {
 
   return new NextResponse("Authentication required", {
     status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="ProofDesk", charset="UTF-8"' },
+    headers: { "WWW-Authenticate": 'Basic realm="Proofreader", charset="UTF-8"' },
   });
 }
 

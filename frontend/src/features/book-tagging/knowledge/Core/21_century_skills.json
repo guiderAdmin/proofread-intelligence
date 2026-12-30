@@ -1,0 +1,85 @@
+{
+  "file_type": "core_skills",
+  "version": "1.0",
+  "description": "21st Century Learning, Literacy, and Life Skills (4 Cs & FLIPS)",
+  "categories": [
+    {
+      "category_id": "learning_skills",
+      "category_name": "Learning Skills (4 Cs)",
+      "items": [
+        {
+          "code": "SK-CT",
+          "name": "Critical Thinking and Problem Solving",
+          "description": "The ability to objectively analyse information, evaluate evidence, apply logical reasoning, and identify effective solutions to problems."
+        },
+        {
+          "code": "SK-CR",
+          "name": "Creativity and Innovation",
+          "description": "The ability to generate, develop, refine, and implement original and useful ideas through flexible and imaginative thinking."
+        },
+        {
+          "code": "SK-CO",
+          "name": "Collaboration",
+          "description": "The ability to work effectively and respectfully with others, share responsibility, value different perspectives, and contribute towards a common goal."
+        },
+        {
+          "code": "SK-CM",
+          "name": "Communication",
+          "description": "The ability to express ideas, opinions, needs, and concerns clearly and appropriately through verbal, written, non-verbal, and digital forms."
+        }
+      ]
+    },
+    {
+      "category_id": "literacy_skills",
+      "category_name": "Literacy Skills (IMT)",
+      "items": [
+        {
+          "code": "SK-IL",
+          "name": "Information Literacy",
+          "description": "The ability to recognise information needs and to locate, evaluate, organise, and use information accurately, ethically, and effectively."
+        },
+        {
+          "code": "SK-ML",
+          "name": "Media Literacy",
+          "description": "The ability to critically access, analyse, evaluate, interpret, and create media while recognising its purpose, influence, bias, and ethical implications."
+        },
+        {
+          "code": "SK-TL",
+          "name": "Technology Literacy",
+          "description": "The ability to use, manage, understand, assess, and adapt digital technologies to learn, communicate, organise information, and solve real-life problems."
+        }
+      ]
+    },
+    {
+      "category_id": "life_skills",
+      "category_name": "Life Skills (FLIPS)",
+      "items": [
+        {
+          "code": "SK-FA",
+          "name": "Flexibility and Adaptability",
+          "description": "The ability to adjust actions, roles, priorities, and approaches in response to changing or challenging situations without compromising ethics and values."
+        },
+        {
+          "code": "SK-LR",
+          "name": "Leadership and Responsibility",
+          "description": "The ability to guide and inspire others towards shared goals while demonstrating integrity, perseverance, accountability, and responsibility towards society and the nation."
+        },
+        {
+          "code": "SK-IS",
+          "name": "Initiative and Self-Direction",
+          "description": "The ability to begin and complete tasks independently through self-motivation, goal setting, time management, integrity, and continuous learning."
+        },
+        {
+          "code": "SK-PA",
+          "name": "Productivity and Accountability",
+          "description": "The ability to plan and complete work within the required time, achieve intended results, and accept responsibility for decisions, actions, and outcomes."
+        },
+        {
+          "code": "SK-SC",
+          "name": "Social and Cross-Cultural Interaction",
+          "description": "The ability to communicate, collaborate, and behave respectfully and effectively with people from different social, cultural, and personal backgrounds."
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectDb } from "@/server/db.js";
-import SystemSetting from "@/server/models/SystemSetting.js";
+import { connectDb } from "@shared/server/db.js";
+import SystemSetting from "@features/settings/server/SystemSetting.js";
 import OpenAI from "openai";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +28,61 @@ function sanitizeKeys(rawKeys: any[]) {
   }));
 }
 
+const MODEL_ALIASES: Record<string, string> = {
+  "gemini-3.1-pro": "gemini-3.1-pro-preview",
+  "gemini-pro": "gemini-pro-latest",
+  "gemini-flash": "gemini-flash-latest",
+  "gemini-1.5-flash": "gemini-3.6-flash",
+  "gemini-1.5-pro": "gemini-3.1-pro-preview",
+  "gemini-2.0-flash": "gemini-3.6-flash",
+  "gemini-2.0-flash-thinking": "gemini-3.6-flash",
+  "gemini-2.5-flash": "gemini-3.6-flash",
+  "gemini-2.5-pro": "gemini-3.1-pro-preview",
+  "gemini-2.5-flash-lite": "gemini-3.1-flash-lite",
+};
+
+const DEFUNCT_MODELS = new Set([
+  "gemini-1.5-flash",
+  "gemini-1.5-pro",
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-thinking",
+  "gemini-2.5-flash",
+  "gemini-2.5-pro",
+  "gemini-2.5-flash-lite",
+  "gemini-3.1-pro",
+]);
+
+const VERIFIED_WORKING_GEMINI_MODELS = [
+  "gemini-3.6-flash",
+  "gemini-flash-latest",
+  "gemini-3.1-pro-preview",
+  "gemini-pro-latest",
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-3.7-flash",
+  "gemini-3.8-flash",
+  "gemini-3-flash-preview",
+];
+
+const LATEST_OPENAI_MODELS = [
+  "gpt-5.4",
+  "gpt-5.4-mini",
+  "gpt-5.4-nano",
+  "gpt-5.2",
+  "gpt-5",
+  "gpt-5-mini",
+  "gpt-5-nano",
+  "gpt-4.1",
+  "gpt-4.1-mini",
+  "gpt-4.1-nano",
+  "o4-mini",
+  "o3",
+  "o3-mini",
+  "gpt-4o",
+  "gpt-4o-mini",
+  "chatgpt-4o-latest",
+];
+
 export async function GET() {
   try {
     await connectDb();
@@ -54,14 +109,7 @@ export async function GET() {
           baseUrl: "",
           enabled: true,
           status: "healthy",
-          selectedModels: [
-            "gemini-1.5-flash",
-            "gemini-1.5-pro",
-            "gemini-2.0-flash",
-            "gemini-2.5-pro",
-            "gemini-3.5-flash",
-            "gemini-3.6-flash",
-          ],
+          selectedModels: [...VERIFIED_WORKING_GEMINI_MODELS],
           createdAt: timeStr,
         });
       }
@@ -77,14 +125,7 @@ export async function GET() {
           baseUrl: "",
           enabled: true,
           status: "healthy",
-          selectedModels: [
-            "gpt-4o",
-            "gpt-4o-mini",
-            "o1",
-            "o1-mini",
-            "o3-mini",
-            "chatgpt-4o-latest",
-          ],
+          selectedModels: [...LATEST_OPENAI_MODELS],
           createdAt: timeStr,
         });
       }
@@ -99,7 +140,35 @@ export async function GET() {
       }
     }
 
-    const activeModel = setting?.activeModel || setting?.model || (keys.some(k => k.provider === "openai" && k.enabled) ? "gpt-4o" : "gemini-1.5-flash");
+    // Clean up stored keys and active model so any defunct models are replaced with modern working ones
+    let needsUpdate = false;
+    keys = keys.map((k: any) => {
+      if (k.provider === "google") {
+        const cleaned = (k.selectedModels || [])
+          .map((m: string) => MODEL_ALIASES[m] || m)
+          .filter((m: string) => !DEFUNCT_MODELS.has(m));
+        const merged = [...new Set([...cleaned, ...VERIFIED_WORKING_GEMINI_MODELS])];
+        if (JSON.stringify(merged) !== JSON.stringify(k.selectedModels)) {
+          k.selectedModels = merged;
+          needsUpdate = true;
+        }
+      }
+      return k;
+    });
+
+    let rawActive = setting?.activeModel || setting?.model || (keys.some(k => k.provider === "openai" && k.enabled) ? "gpt-4o" : "gemini-3.6-flash");
+    let activeModel = MODEL_ALIASES[rawActive] || rawActive;
+    if (DEFUNCT_MODELS.has(activeModel)) activeModel = "gemini-3.6-flash";
+    if (activeModel !== setting?.activeModel) needsUpdate = true;
+
+    if (needsUpdate) {
+      await SystemSetting.findOneAndUpdate(
+        { key: "ai_config" },
+        { $set: { keys, activeModel, model: activeModel } },
+        { upsert: true }
+      );
+    }
+
     const activeProvider = setting?.activeProvider || setting?.provider || (activeModel.startsWith("gpt") || activeModel.startsWith("o1") ? "openai" : "gemini");
 
     return NextResponse.json({
@@ -137,7 +206,24 @@ export async function POST(request: NextRequest) {
         /^(gpt-|o1|o3|chatgpt|deepseek|claude)/i.test(activeModel);
 
       if (isOpenAiCompatible) {
-        const key = apiKey.trim() || process.env.OPENAI_API_KEY;
+        let key = apiKey.trim();
+        let resolvedBaseUrl = baseUrl.trim();
+        if (!key) {
+          const setting: any = await SystemSetting.findOne({ key: "ai_config" }).lean();
+          const savedMatch = (setting?.keys || []).find(
+            (k: any) =>
+              k.enabled &&
+              (k.provider === provider ||
+                ["openai", "custom", "openrouter", "groq"].includes(String(k.provider || "").toLowerCase()))
+          );
+          if (savedMatch?.key) {
+            key = savedMatch.key;
+            if (!resolvedBaseUrl && savedMatch.baseUrl) resolvedBaseUrl = savedMatch.baseUrl;
+          } else if (setting?.apiKey && String(setting.apiKey).startsWith("sk-")) {
+            key = setting.apiKey;
+          }
+        }
+        if (!key) key = process.env.OPENAI_API_KEY || "";
         if (!key) {
           return NextResponse.json({
             success: false,
@@ -147,15 +233,22 @@ export async function POST(request: NextRequest) {
 
         const client = new OpenAI({
           apiKey: key,
-          baseURL: baseUrl.trim() || (provider === "openrouter" ? "https://openrouter.ai/api/v1" : provider === "groq" ? "https://api.groq.com/openai/v1" : undefined),
+          baseURL:
+            resolvedBaseUrl ||
+            (provider === "openrouter"
+              ? "https://openrouter.ai/api/v1"
+              : provider === "groq"
+                ? "https://api.groq.com/openai/v1"
+                : undefined),
           timeout: 20000,
         });
 
+        const isReasoningModel = /^(o[134](-|$)|gpt-5)/i.test(activeModel);
         const start = Date.now();
         const response = await client.chat.completions.create({
           model: activeModel,
           messages: [{ role: "user", content: "ping" }],
-          max_tokens: 5,
+          ...(isReasoningModel ? { max_completion_tokens: 16 } : { max_tokens: 5 }),
         });
         const latencyMs = Date.now() - start;
 
@@ -177,17 +270,21 @@ export async function POST(request: NextRequest) {
         const { GoogleGenAI } = await import("@google/genai");
         const ai = new GoogleGenAI({ apiKey: key });
 
+        const rawModel = activeModel.startsWith("models/") ? activeModel.replace(/^models\//, "") : activeModel;
+        const targetModel = MODEL_ALIASES[rawModel] || rawModel;
+
         const start = Date.now();
         await ai.models.generateContent({
-          model: activeModel,
+          model: targetModel,
           contents: "ping",
         });
         const latencyMs = Date.now() - start;
 
         return NextResponse.json({
           success: true,
-          message: `Successfully connected to ${activeModel}`,
+          message: `Successfully connected to ${targetModel}`,
           latencyMs,
+          model: targetModel,
         });
       }
     }
@@ -199,12 +296,24 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: "Please enter a valid API key." }, { status: 400 });
       }
 
+      const normalizedProvider = String(provider || "openai").toLowerCase();
+      const defaultModelsForProvider =
+        normalizedProvider === "openai"
+          ? [...LATEST_OPENAI_MODELS]
+          : normalizedProvider === "google" || normalizedProvider === "gemini"
+            ? [...VERIFIED_WORKING_GEMINI_MODELS]
+            : [];
+      const resolvedModels =
+        Array.isArray(selectedModels) && selectedModels.length > 0
+          ? selectedModels
+          : defaultModelsForProvider;
+
       const trimmedKey = key.trim();
       const now = new Date();
       const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       const newKeyObj = {
         id: `key_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-        provider: String(provider || "openai").toLowerCase(),
+        provider: normalizedProvider,
         providerName: providerName || provider,
         key: trimmedKey,
         maskedKey: maskKey(trimmedKey),
@@ -212,13 +321,38 @@ export async function POST(request: NextRequest) {
         baseUrl: baseUrl?.trim() || "",
         enabled: true,
         status: "healthy",
-        selectedModels: Array.isArray(selectedModels) ? selectedModels : [],
+        selectedModels: resolvedModels,
         createdAt: timeStr,
       };
 
+      const existingSetting: any = await SystemSetting.findOne({ key: "ai_config" }).lean();
+      const currentProv = String(existingSetting?.activeProvider || existingSetting?.provider || "").toLowerCase();
+      const hasEnabledKeyForCurrent = (existingSetting?.keys || []).some(
+        (k: any) =>
+          k.enabled &&
+          (k.provider === currentProv ||
+            ((currentProv === "gemini" || currentProv === "google") &&
+              (k.provider === "gemini" || k.provider === "google")))
+      );
+      const shouldAutoActivate =
+        !currentProv ||
+        (!hasEnabledKeyForCurrent &&
+          !((currentProv === "gemini" || currentProv === "google") && process.env.GEMINI_API_KEY));
+
+      const updateDoc: any = { $push: { keys: newKeyObj } };
+      if (shouldAutoActivate && resolvedModels.length > 0) {
+        updateDoc.$set = {
+          activeProvider: normalizedProvider,
+          provider: normalizedProvider,
+          activeModel: resolvedModels[0],
+          model: resolvedModels[0],
+          ...(newKeyObj.baseUrl ? { baseUrl: newKeyObj.baseUrl } : {}),
+        };
+      }
+
       const updated = await SystemSetting.findOneAndUpdate(
         { key: "ai_config" },
-        { $push: { keys: newKeyObj } },
+        updateDoc,
         { upsert: true, new: true }
       );
 
@@ -226,6 +360,8 @@ export async function POST(request: NextRequest) {
         success: true,
         key: sanitizeKeys([newKeyObj])[0],
         keys: sanitizeKeys(updated.keys),
+        activeModel: updated.activeModel || updated.model,
+        activeProvider: updated.activeProvider || updated.provider,
       });
     }
 
@@ -282,13 +418,17 @@ export async function POST(request: NextRequest) {
     // 6. Set Active Model
     if (action === "set_active_model") {
       const { model, provider } = body;
+      let targetModel = String(model || "").trim();
+      if (targetModel.startsWith("models/")) targetModel = targetModel.replace(/^models\//, "");
+      if (MODEL_ALIASES[targetModel]) targetModel = MODEL_ALIASES[targetModel];
+
       const saved = await SystemSetting.findOneAndUpdate(
         { key: "ai_config" },
         {
           $set: {
-            activeModel: model,
+            activeModel: targetModel,
             activeProvider: provider,
-            model,
+            model: targetModel,
             provider,
           },
         },
@@ -299,12 +439,13 @@ export async function POST(request: NextRequest) {
 
     // Default Save (for compatibility)
     const { provider = "gemini", model, apiKey = "", baseUrl = "" } = body;
-    const activeModel = String(model || (provider === "openai" ? "gpt-4o" : "gemini-1.5-flash")).trim();
+    let targetModel = String(model || (provider === "openai" ? "gpt-4o" : "gemini-3.6-flash")).trim();
+    if (MODEL_ALIASES[targetModel]) targetModel = MODEL_ALIASES[targetModel];
 
     const updateDoc: any = {
       provider,
-      model: activeModel,
-      activeModel,
+      model: targetModel,
+      activeModel: targetModel,
       activeProvider: provider,
       baseUrl: baseUrl.trim(),
     };

@@ -45,6 +45,7 @@ const nextConfig = {
       "@google/genai",
       "@napi-rs/canvas",
       "mongoose",
+      "openai",
       "pdf-lib",
       "pdfjs-dist",
       "tesseract.js",
@@ -57,7 +58,7 @@ const nextConfig = {
       "/api/**/*": [
         "./node_modules/pdfjs-dist/standard_fonts/**/*",
         "./node_modules/pdfjs-dist/cmaps/**/*",
-        "./src/server/services/ocr-child.cjs",
+        "./src/features/proofreader/server/services/ocr-child.cjs",
         "./node_modules/tesseract.js/src/**/*",
         "./node_modules/tesseract.js-core/**/*",
       ],
@@ -67,7 +68,7 @@ const nextConfig = {
 
 const getConfig = (phase) => ({
   ...nextConfig,
-  distDir: process.env.PROOFDESK_BUILD_DIR ||
+  distDir: process.env.PROOFREADER_BUILD_DIR ||
     (phase === nextConstants.PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'),
 });
 

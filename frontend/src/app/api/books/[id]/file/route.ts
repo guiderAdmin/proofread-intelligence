@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import Book from "@/server/models/Book.js";
-import { connectDb } from "@/server/db.js";
-import { apiError, HttpError, validateBookId } from "@/server/http.js";
-import { pdfContentDisposition } from "@/server/validation.js";
-import { bookPdfPath } from "@/server/storage.js";
+import Book from "@features/proofreader/server/models/Book.js";
+import { connectDb } from "@shared/server/db.js";
+import { apiError, HttpError, validateBookId } from "@shared/server/http.js";
+import { pdfContentDisposition } from "@shared/server/validation.js";
+import { bookPdfPath } from "@shared/server/storage.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

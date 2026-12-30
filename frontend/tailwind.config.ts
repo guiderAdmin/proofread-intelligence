@@ -3,10 +3,9 @@ import type { Config } from "tailwindcss";
 const config: Config = {
   darkMode: "class",
   content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-    "./feature/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/features/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/shared/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {
@@ -20,10 +19,16 @@ const config: Config = {
           300: '#0A0A0B', // main bg
         },
         brand: {
-          400: '#FFB796',
+          50: '#FFF5F1',
+          100: '#FFE8DF',
+          200: '#FFD0BE',
+          300: '#FFB796',
+          400: '#FFA07A',
           500: '#FF8A65',
           600: '#E05E3C',
           700: '#D84F2D',
+          800: '#B23C20',
+          900: '#8F2F18',
         },
         accent: {
           500: '#8B5CF6',

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { assertSameOrigin, apiError, readJsonBody } from "@/server/http.js";
-import { deleteUploadObject, validateUploadKey, validatePdfParts } from "@/server/storage.js";
+import { assertSameOrigin, apiError, readJsonBody } from "@shared/server/http.js";
+import { deleteUploadObject, validateUploadKey, validatePdfParts } from "@shared/server/storage.js";
 
 export const runtime = "nodejs";
 

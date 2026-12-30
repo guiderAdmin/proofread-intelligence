@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import Page from "@/server/models/Page.js";
-import { connectDb } from "@/server/db.js";
-import { apiError, HttpError, validateBookId, validatePageNumber } from "@/server/http.js";
+import Page from "@features/proofreader/server/models/Page.js";
+import { connectDb } from "@shared/server/db.js";
+import { apiError, HttpError, validateBookId, validatePageNumber } from "@shared/server/http.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: { params: { id: string;
     // Instead, resolve the storage key and serve the bytes inline from disk.
     const localImagePattern = /\/api\/local-image(\?|$)/;
     if (localImagePattern.test(page.imagePath)) {
-      const { storageRoot } = await import("@/server/storage.js");
+      const { storageRoot } = await import("@shared/server/storage.js");
       const { existsSync, promises: fsp } = await import("fs");
       const path = await import("path");
 
@@ -36,8 +36,20 @@ export async function GET(_request: Request, { params }: { params: { id: string;
 
       const pathMod = path.default || path;
       const rootDir = pathMod.resolve(storageRoot());
-      const targetPath = pathMod.resolve(rootDir, id);
-      if (!targetPath.startsWith(rootDir + pathMod.sep)) throw new HttpError(404, "Page image is not ready");
+      let targetPath = pathMod.resolve(rootDir, id);
+      if (!existsSync(targetPath)) {
+        const candidates = [
+          pathMod.resolve(process.cwd(), "frontend", ".data", "uploads", id),
+          pathMod.resolve(process.cwd(), ".data", "uploads", id),
+          pathMod.resolve(process.cwd(), "..", "frontend", ".data", "uploads", id),
+        ];
+        for (const c of candidates) {
+          if (existsSync(c)) {
+            targetPath = c;
+            break;
+          }
+        }
+      }
       if (!existsSync(targetPath)) throw new HttpError(404, "Page image is not ready");
 
       const buffer = await fsp.readFile(targetPath);

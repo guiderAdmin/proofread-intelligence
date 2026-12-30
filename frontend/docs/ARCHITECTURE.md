@@ -1,4 +1,4 @@
-# ProofDesk Next.js architecture
+# Proofreader Next.js architecture
 
 ## User workflow
 
@@ -31,11 +31,11 @@ OCR uses a separate lossless render at a requested 300 DPI, capped at 3200 pixel
 
 - Upload keys, multipart counts, PDF size/signature, route IDs, JSON bodies, and manual-mark geometry are validated. Local downloads have private permissions and are published atomically; parallel workers share in-flight downloads.
 - PDF responses apply backpressure, stop downloads when cancelled, and use safe Unicode filename headers.
-- Mutating API calls reject cross-origin browser requests by default. Credentials stay server-side. Optional application-wide Basic authentication requires both `PROOFDESK_BASIC_*` settings and HTTPS.
+- Mutating API calls reject cross-origin browser requests by default. Credentials stay server-side. Optional application-wide Basic authentication requires both `PROOFREADER_BASIC_*` settings and HTTPS.
 - Uploaded assets and rendered page images are stored on the persistent local filesystem (`/app/.data/uploads`) and served locally via `/api/local-image` and `/api/books/[id]/file`.
 - Storage cleanup removes book assets when a proofread is deleted.
 
-The existing `feature/chapter-context` preparation and cached chapter context remain active. Page findings retain chapter keys and context versions while reconciliation preserves earlier findings and human decisions.
+The existing `src/features/chapter-context` preparation and cached chapter context remain active. Page findings retain chapter keys and context versions while reconciliation preserves earlier findings and human decisions.
 
 ## Model request cost policy
 

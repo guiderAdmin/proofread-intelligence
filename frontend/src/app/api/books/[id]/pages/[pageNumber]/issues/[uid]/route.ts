@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import Page from "@/server/models/Page.js";
-import { connectDb } from "@/server/db.js";
-import { assertSameOrigin, apiError, HttpError, readJsonBody, validateBookId, validatePageNumber } from "@/server/http.js";
-import { refreshBookStats, serializePage } from "@/server/services/queue.js";
+import Page from "@features/proofreader/server/models/Page.js";
+import { connectDb } from "@shared/server/db.js";
+import { assertSameOrigin, apiError, HttpError, readJsonBody, validateBookId, validatePageNumber } from "@shared/server/http.js";
+import { refreshBookStats, serializePage } from "@features/proofreader/server/services/queue.js";
 
 export const runtime = "nodejs";
 const VALID_STATUSES = new Set(["open", "accepted", "dismissed", "fixed"]);

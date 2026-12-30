@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { connectDb } from "@/server/db.js";
-import { assertSameOrigin, apiError, validateBookId, validatePageNumber } from "@/server/http.js";
-import { reanalyzePage, serializePage } from "@/server/services/queue.js";
+import { connectDb } from "@shared/server/db.js";
+import { assertSameOrigin, apiError, validateBookId, validatePageNumber } from "@shared/server/http.js";
+import { reanalyzePage, serializePage } from "@features/proofreader/server/services/queue.js";
 
 export const runtime = "nodejs";
 

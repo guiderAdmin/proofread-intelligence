@@ -1,0 +1,72 @@
+{
+  "file_type": "ncf_cg_subject",
+  "stage": "Middle",
+  "subject": "Computational Thinking and Artificial Intelligence",
+  "version": "1.0",
+  "description": "NCF Curricular Goals and Competency Framework",
+  "goals": [
+    {
+      "goal_id": "CG-1",
+      "goal_name": "Computational Thinking Skills and Algorithms",
+      "description": "Develops CT skills: decomposition, pattern recognition, data representation, generalisation, abstraction, and algorithms to solve problems where such techniques of CT are effective.",
+      "competencies": [
+        {
+          "code": "C-1.1",
+          "text_en": "Approaches problems using programmatic thinking techniques such as iteration, symbolic representation and logical operations, and reformulates problems into a series of ordered steps."
+        },
+        {
+          "code": "C-1.2",
+          "text_en": "Learns systematic arithmetic reasoning, iterative patterns, and multiple data representations, to devise and follow algorithms, with an eye towards understanding correctness, effectiveness, and efficiency of algorithms."
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-2",
+      "goal_name": "Spatial and Visual Reasoning",
+      "description": "Develops spatial and visual reasoning.",
+      "competencies": [
+        {
+          "code": "C-2.1",
+          "text_en": "Learns to visualise, manipulate, represent, and understand spatial relationships between objects."
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-3",
+      "goal_name": "Foundational Knowledge of Artificial Intelligence",
+      "description": "Gain foundational knowledge of AI, its types, and domains.",
+      "competencies": [
+        {
+          "code": "C-3.1",
+          "text_en": "Applies abstraction and generalisation to identify core structures and patterns enabling reusable procedures."
+        },
+        {
+          "code": "C-3.2",
+          "text_en": "Demonstrate knowledge of AI tools through different projects and activities."
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-4",
+      "goal_name": "Ethics, Bias and Fairness in AI",
+      "description": "Understand key ethical terms such as bias and fairness in relation to AI.",
+      "competencies": [
+        {
+          "code": "C-4.1",
+          "text_en": "Identifies ethical issues and applies ethical principles to make informed decisions regarding AI usage."
+        }
+      ]
+    },
+    {
+      "goal_id": "CG-5",
+      "goal_name": "Proficiency in Computers and Digital Applications",
+      "description": "Demonstrates proficiency in using a computer and other devices, computer applications for learning and practical purposes, such as data analysis, preparation of visual representations and communication of ideas.",
+      "competencies": [
+        {
+          "code": "C-5.1",
+          "text_en": "Uses computers or any other appropriate devices and software/applications for creating visual representations of ideas, organising and analysing data, conducting simple online research, gathering images, and designing infographics."
+        }
+      ]
+    }
+  ]
+}

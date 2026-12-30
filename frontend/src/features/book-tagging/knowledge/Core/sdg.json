@@ -1,0 +1,109 @@
+{
+  "file_type": "core_sdgs",
+  "version": "2030",
+  "description": "UN Sustainable Development Goals (SDGs)",
+  "items": [
+    {
+      "code": "SDG 1",
+      "number": 1,
+      "title": "No Poverty",
+      "description": "End poverty and ensure access to basic needs and resources."
+    },
+    {
+      "code": "SDG 2",
+      "number": 2,
+      "title": "Zero Hunger",
+      "description": "End hunger, improve nutrition and promote sustainable agriculture."
+    },
+    {
+      "code": "SDG 3",
+      "number": 3,
+      "title": "Good Health and Well-Being",
+      "description": "Ensure healthy lives and well-being for people of all ages."
+    },
+    {
+      "code": "SDG 4",
+      "number": 4,
+      "title": "Quality Education",
+      "description": "Provide inclusive, equitable and quality education for everyone."
+    },
+    {
+      "code": "SDG 5",
+      "number": 5,
+      "title": "Gender Equality",
+      "description": "Ensure equal rights, opportunities and empowerment for all genders."
+    },
+    {
+      "code": "SDG 6",
+      "number": 6,
+      "title": "Clean Water and Sanitation",
+      "description": "Ensure safe water, sanitation and hygiene for everyone."
+    },
+    {
+      "code": "SDG 7",
+      "number": 7,
+      "title": "Affordable and Clean Energy",
+      "description": "Provide affordable, reliable and environmentally sustainable energy."
+    },
+    {
+      "code": "SDG 8",
+      "number": 8,
+      "title": "Decent Work and Economic Growth",
+      "description": "Promote decent employment, safe work and sustainable economic growth."
+    },
+    {
+      "code": "SDG 9",
+      "number": 9,
+      "title": "Industry, Innovation and Infrastructure",
+      "description": "Develop sustainable industries, resilient infrastructure and useful innovations."
+    },
+    {
+      "code": "SDG 10",
+      "number": 10,
+      "title": "Reduced Inequalities",
+      "description": "Reduce social, economic and other inequalities among people."
+    },
+    {
+      "code": "SDG 11",
+      "number": 11,
+      "title": "Sustainable Cities and Communities",
+      "description": "Make settlements inclusive, safe, resilient and sustainable."
+    },
+    {
+      "code": "SDG 12",
+      "number": 12,
+      "title": "Responsible Consumption and Production",
+      "description": "Use resources responsibly and reduce waste and pollution."
+    },
+    {
+      "code": "SDG 13",
+      "number": 13,
+      "title": "Climate Action",
+      "description": "Take urgent action to address climate change and its effects."
+    },
+    {
+      "code": "SDG 14",
+      "number": 14,
+      "title": "Life Below Water",
+      "description": "Protect oceans, seas and aquatic life from damage and pollution."
+    },
+    {
+      "code": "SDG 15",
+      "number": 15,
+      "title": "Life on Land",
+      "description": "Protect forests, wildlife, biodiversity and land ecosystems."
+    },
+    {
+      "code": "SDG 16",
+      "number": 16,
+      "title": "Peace, Justice and Strong Institutions",
+      "description": "Promote peace, justice, equality and responsible institutions."
+    },
+    {
+      "code": "SDG 17",
+      "number": 17,
+      "title": "Partnerships for the Goals",
+      "description": "Encourage cooperation among people, institutions and countries."
+    }
+  ]
+}

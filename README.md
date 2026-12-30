@@ -1,6 +1,6 @@
-# ProofDesk Next.js
+# Proofreader Next.js
 
-ProofDesk is a chapter-aware PDF proofreading workspace for educational books with page-level visual review and annotations. It combines the Next.js review interface with MongoDB, PDF rendering, deterministic linting, cached chapter memory, Gemini analysis, queue, retry, and review workflows.
+Proofreader is a chapter-aware PDF proofreading workspace for educational books with page-level visual review and annotations. It combines the Next.js review interface with MongoDB, PDF rendering, deterministic linting, cached chapter memory, Gemini analysis, queue, retry, and review workflows.
 
 ## What works
 
@@ -36,7 +36,7 @@ npm start
 
 ## Production (Docker Compose on Local Server / Otto)
 
-The easiest and most reliable way to deploy ProofDesk to a local server (e.g. Otto server, mini-PC, or home lab) is using Docker Compose. This stack automatically provides:
+The easiest and most reliable way to deploy Proofreader to a local server (e.g. Otto server, mini-PC, or home lab) is using Docker Compose. This stack automatically provides:
 - **`web`**: Next.js user interface and REST APIs (Port 3000)
 - **`worker`**: Background queue worker processing PDF pages and Gemini analysis
 - **`mongo`**: Self-contained MongoDB database with automatic persistence

@@ -1,4 +1,4 @@
-import { getAgentState, postAgentMessage } from "../../../../feature/agentic-bot/server/handler";
+import { getAgentState, postAgentMessage } from "@/features/agentic-bot/server/handler";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

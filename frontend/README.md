@@ -27,17 +27,17 @@ Run commands from `frontend/` and create `.env.local` there, using `.env.example
 
 ```env
 # Database
-MONGODB_URI=mongodb://127.0.0.1:27017/proofdesk
+MONGODB_URI=mongodb://127.0.0.1:27017/proofreader
 
 # AI API Keys
 GEMINI_API_KEY=your_gemini_api_key
 
 # Local Persistent Storage
-PROOFDESK_STORAGE_DIR=.data/uploads
+PROOFREADER_STORAGE_DIR=.data/uploads
 
 # App Authentication (Basic Auth for early access)
-PROOFDESK_BASIC_PASSWORD=your_secure_password
-PROOFDESK_BASIC_USER=your_user_name
+PROOFREADER_BASIC_PASSWORD=your_secure_password
+PROOFREADER_BASIC_USER=your_user_name
 ```
 
 ### Installation

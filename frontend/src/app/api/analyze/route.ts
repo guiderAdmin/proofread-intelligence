@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import Book from "@/server/models/Book.js";
-import Page from "@/server/models/Page.js";
-import { connectDb } from "@/server/db.js";
-import { assertSameOrigin, apiError, HttpError, readJsonBody } from "@/server/http.js";
-import { bookPdfPath, deleteUploadObject, downloadPdfObject, validateUploadKey, validatePdfParts } from "@/server/storage.js";
-import { getPageCount } from "@/server/services/pdf.js";
-import { enqueueBook, removeBookFiles, serializeBook } from "@/server/services/queue.js";
-import { DEFAULT_MODEL, hasAnyKey, resolveModel } from "@/server/services/gemini.js";
-import { compileProjectInstructions } from "../../../../feature/agentic-bot/server/instructions.js";
+import Book from "@features/proofreader/server/models/Book.js";
+import Page from "@features/proofreader/server/models/Page.js";
+import { connectDb } from "@shared/server/db.js";
+import { assertSameOrigin, apiError, HttpError, readJsonBody } from "@shared/server/http.js";
+import { bookPdfPath, deleteUploadObject, downloadPdfObject, validateUploadKey, validatePdfParts } from "@shared/server/storage.js";
+import { getPageCount } from "@features/proofreader/server/services/pdf.js";
+import { enqueueBook, removeBookFiles, serializeBook } from "@features/proofreader/server/services/queue.js";
+import { DEFAULT_MODEL, hasAnyKey, resolveModel } from "@features/proofreader/server/services/gemini.js";
+import { compileProjectInstructions } from "@/features/agentic-bot/server/instructions.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,42 +27,84 @@ export async function POST(request: NextRequest) {
     totalParts = validatePdfParts(body.totalParts ?? 1);
     await connectDb();
 
-    // Check saved system setting for default provider/model/key
+    // Always source active provider/model/key from MongoDB Settings (single source of truth across browsers & LAN)
     let systemSetting: any = null;
     try {
-      const SystemSetting = (await import("@/server/models/SystemSetting.js")).default;
+      const SystemSetting = (await import("@features/settings/server/SystemSetting.js")).default;
       systemSetting = await SystemSetting.findOne({ key: "ai_config" }).lean();
     } catch {}
 
-    const provider = String(
-      body.aiProvider || systemSetting?.activeProvider || systemSetting?.provider || (process.env.OPENAI_API_KEY ? "openai" : "gemini")
+    const storedKeys: any[] = Array.isArray(systemSetting?.keys) ? systemSetting.keys : [];
+    const envGeminiExplicitlyDisabled = storedKeys.some(
+      (k: any) => k.id === "env-gemini-key" && k.enabled === false
+    );
+    const enabledGeminiKey = storedKeys.find(
+      (k: any) => k.enabled && (k.provider === "google" || k.provider === "gemini")
+    );
+    const enabledOpenAiKey = storedKeys.find(
+      (k: any) =>
+        k.enabled &&
+        ["openai", "custom", "openrouter", "groq"].includes(String(k.provider || "").toLowerCase())
+    );
+
+    let provider = String(
+      systemSetting?.activeProvider ||
+        systemSetting?.provider ||
+        body.aiProvider ||
+        (enabledOpenAiKey && !enabledGeminiKey ? enabledOpenAiKey.provider : process.env.OPENAI_API_KEY ? "openai" : "gemini")
     ).toLowerCase();
 
-    const activeModel = String(
-      body.model || systemSetting?.activeModel || systemSetting?.model || (provider === "openai" ? "gpt-4o" : DEFAULT_MODEL)
+    let activeModel = String(
+      systemSetting?.activeModel ||
+        systemSetting?.model ||
+        body.model ||
+        (provider === "openai" ? "gpt-4o" : DEFAULT_MODEL)
     ).trim();
 
-    let customApiKey = String(body.apiKey || systemSetting?.apiKey || "").trim();
-    let customBaseUrl = String(body.baseUrl || systemSetting?.baseUrl || "").trim();
+    // If Settings points to Gemini but Gemini is disabled while an OpenAI/ChatGPT key is enabled, auto-switch to OpenAI
+    const geminiUsable = Boolean(enabledGeminiKey || (!envGeminiExplicitlyDisabled && process.env.GEMINI_API_KEY));
+    if ((provider === "google" || provider === "gemini") && !geminiUsable && enabledOpenAiKey) {
+      provider = String(enabledOpenAiKey.provider || "openai").toLowerCase();
+      activeModel =
+        (Array.isArray(enabledOpenAiKey.selectedModels) && enabledOpenAiKey.selectedModels[0]) || "gpt-4o";
+    }
 
-    const isGoogle = provider === "google" || provider === "gemini" || /gemini|gemma/i.test(activeModel);
+    const isGoogle =
+      (provider === "google" || provider === "gemini") &&
+      !/^(gpt-|o1|o3|o4|chatgpt|deepseek|claude)/i.test(activeModel);
 
-    if (!customApiKey && systemSetting?.keys?.length) {
-      const match = systemSetting.keys.find(
-        (k: any) =>
-          k.enabled &&
-          ((Array.isArray(k.selectedModels) && k.selectedModels.includes(activeModel)) ||
-            (isGoogle ? (k.provider === "google" || k.provider === "gemini") : (k.provider !== "google" && k.provider !== "gemini")))
-      );
+    let customApiKey = String(body.apiKey || "").trim();
+    let customBaseUrl = String(body.baseUrl || "").trim();
+
+    if (!customApiKey && storedKeys.length > 0) {
+      const match =
+        storedKeys.find(
+          (k: any) => k.enabled && Array.isArray(k.selectedModels) && k.selectedModels.includes(activeModel)
+        ) || (isGoogle ? enabledGeminiKey : enabledOpenAiKey);
       if (match?.key) {
         customApiKey = match.key;
         if (!customBaseUrl && match.baseUrl) customBaseUrl = match.baseUrl;
+        if (!customBaseUrl && match.provider === "openrouter") customBaseUrl = "https://openrouter.ai/api/v1";
+        if (!customBaseUrl && match.provider === "groq") customBaseUrl = "https://api.groq.com/openai/v1";
       }
     }
 
-    const hasKey = hasAnyKey() || Boolean(customApiKey) || (isGoogle
-      ? Boolean(process.env.GEMINI_API_KEY || systemSetting?.keys?.some((k: any) => k.enabled && (k.provider === "google" || k.provider === "gemini")))
-      : Boolean(process.env.OPENAI_API_KEY || systemSetting?.keys?.some((k: any) => k.enabled && k.provider !== "google" && k.provider !== "gemini")));
+    if (!customApiKey && systemSetting?.apiKey) {
+      const topKey = String(systemSetting.apiKey).trim();
+      if (isGoogle && (!systemSetting.provider || systemSetting.provider === "gemini" || systemSetting.provider === "google")) {
+        customApiKey = topKey;
+      } else if (!isGoogle && (systemSetting.provider === "openai" || topKey.startsWith("sk-"))) {
+        customApiKey = topKey;
+      }
+    }
+    if (!customBaseUrl && systemSetting?.baseUrl) {
+      customBaseUrl = String(systemSetting.baseUrl).trim();
+    }
+
+    const hasKey =
+      Boolean(customApiKey) ||
+      (isGoogle ? geminiUsable : Boolean(enabledOpenAiKey || process.env.OPENAI_API_KEY)) ||
+      (!envGeminiExplicitlyDisabled && hasAnyKey());
 
     if (!hasKey) {
       throw new HttpError(
@@ -93,6 +135,15 @@ export async function POST(request: NextRequest) {
       customBaseUrl: customBaseUrl || undefined,
       thinkingLevel: String(body.thinkingLevel || process.env.GEMINI_THINKING_LEVEL || "low"),
       proofreadingInstructions: instructionBrief.text,
+      taggingConfig: {
+        enabled: body.taggingConfig?.enabled !== false,
+        stage: String(body.taggingConfig?.stage || "").trim().slice(0, 40),
+        subject: String(body.taggingConfig?.subject || "").trim().slice(0, 100),
+        granularity: body.taggingConfig?.granularity === "whole_page" ? "whole_page" : "block",
+        targetSdgs: Array.isArray(body.taggingConfig?.targetSdgs)
+          ? body.taggingConfig.targetSdgs.map((s: any) => String(s).trim()).filter(Boolean).slice(0, 10)
+          : [],
+      },
       status: body.setupMode ? "setup" : "queued",
     });
 
